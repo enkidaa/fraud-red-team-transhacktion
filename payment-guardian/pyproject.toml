@@ -1,0 +1,23 @@
+[project]
+name = "hack-the-transaction"
+version = "0.1.0"
+description = "Payment guardian for AI agents: rules + ML risk score between the agent and the bank"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "joblib",
+    "anthropic>=2.16.0",
+    "streamlit>=1.67.0",
+    "requests>=2.34.2",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

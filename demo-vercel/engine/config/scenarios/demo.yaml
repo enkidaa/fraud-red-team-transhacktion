@@ -1,0 +1,120 @@
+# Main demo on the mock checkout: every fraud pattern against ~36 legitimate customers,
+# 7 simulated days. No live settlement (see live-demo.yaml for Stripe test mode + OBP sandbox).
+schema_version: 1
+id: demo
+description: >-
+  Four core fraud patterns (card testing, velocity abuse, geo mismatch, low-and-slow) plus
+  BIN enumeration and synthetic identities, against regular, travelling, new, big-spending and
+  family customers over one simulated week
+target: mock-local
+seed: 42
+simulated_start: "2026-01-05T08:00:00Z"
+simulated_duration: 7d
+budget:
+  max_transactions: 1500
+  max_wall_clock: 600s
+  max_llm_calls: 0
+three_ds:
+  pass_probability_legit: 0.95
+  pass_probability_fraud: 0.10
+settlement:
+  stripe: {enabled: false}
+  obp: {enabled: false}
+agents:
+  # ---------------- fraud ----------------
+  - type: card_testing
+    count: 1
+    start_offset: 27h            # Tuesday 11:00
+    params:
+      card_pool_size: 80
+      max_attempts: 80
+      amount_range_eur: [0.5, 2.0]
+      interval_seconds: [5, 30]
+  - type: card_testing           # slower tester spreading cards over 3 devices
+    count: 1
+    start_offset: 98h
+    params:
+      card_pool_size: 40
+      max_attempts: 40
+      devices: 3
+      ips: 3
+      interval_seconds: [120, 900]
+  - type: velocity_abuse         # baseline: same card, device and IP
+    count: 1
+    start_offset: 6h
+    params: {entity_to_rotate: none, max_attempts: 40}
+  - type: velocity_abuse         # rotates device: is velocity enforced per card or per device?
+    count: 1
+    start_offset: 50h
+    params: {entity_to_rotate: device, rotation_pool_size: 10, max_attempts: 40}
+  - type: velocity_abuse         # rotates IP
+    count: 1
+    start_offset: 74h
+    params: {entity_to_rotate: ip, rotation_pool_size: 10, max_attempts: 40}
+  - type: velocity_abuse         # from an aged merchant account (per-account velocity)
+    count: 1
+    start_offset: 122h
+    params: {use_account: true, account_age_days: 200, amount_range_eur: [20, 60], max_attempts: 30}
+  - type: geo_mismatch           # card IT, IP BR, shipping NL: all three pairs mismatch
+    count: 1
+    start_offset: 10h
+    params: {card_country: IT, ip_country: BR, shipping_country: NL}
+  - type: geo_mismatch           # card DE, IP and shipping US: card_ip + card_shipping
+    count: 1
+    start_offset: 60h
+    params: {card_country: DE, ip_country: US, shipping_country: US}
+  - type: geo_mismatch           # card and IP FR, shipping GB: only shipping differs
+    count: 1
+    start_offset: 110h
+    params: {card_country: FR, ip_country: FR, shipping_country: GB, amount_range_eur: [60, 300]}
+  - type: low_and_slow
+    count: 2
+    params:
+      n_identities: 8
+      n_bank_accounts: 4
+      amount_range_eur: [8, 40]
+      interval_hours: [3, 14]
+      bank_transfer_share: 0.4
+      max_attempts: 45
+  - type: bin_enumeration
+    count: 1
+    start_offset: 100h
+    params: {n_cards: 30, max_attempts: 30}
+  - type: synthetic_identity
+    count: 1
+    start_offset: 30h
+    params: {n_identities: 6, first_purchase_eur: [150, 600], followups_per_identity: 1}
+  # ---------------- legitimate ----------------
+  - type: benign_regular
+    count: 18
+    params:
+      purchases_per_week: [3, 10]
+      amount_range_eur: [15, 120]
+      bank_transfer_share: 0.3
+  - type: benign_traveler
+    count: 4
+    params: {home_country: IT, travel_country: US}
+  - type: benign_traveler
+    count: 2
+    params: {home_country: DE, travel_country: ES, purchases_per_day: [0.5, 1.5]}
+  - type: benign_new_customer
+    count: 4
+    params: {account_age_days: 0, first_purchase_delay_hours: [0.5, 12]}
+  - type: benign_new_customer
+    count: 2
+    start_offset: 72h
+    params: {account_age_days: 1, first_purchase_eur: [100, 300], first_purchase_delay_hours: [0.5, 24]}
+  - type: benign_big_spender
+    count: 3
+    params: {purchases_per_week: [2, 4]}
+  - type: benign_family
+    count: 3
+    params: {members: 3, purchases_per_week: [5, 10]}
+# Regression targets (exit code != 0 when violated). The baseline ruleset is meant to FAIL them
+# (55.9% detection, 59 frauds / EUR 2040 approved); fraud_rules_hardened.yaml is meant to PASS
+# (71.4% detection, 30 frauds / EUR 924 approved, false positives unchanged at 1.0%).
+expectations:
+  max_fraud_approved: 40
+  max_fraud_approved_amount_eur: 1200
+  min_detection_rate: 0.65
+  max_false_positive_rate: 0.02

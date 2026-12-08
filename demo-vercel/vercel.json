@@ -1,0 +1,8 @@
+{
+  "functions": { "api/launch.py": { "includeFiles": "engine/**", "maxDuration": 60 } },
+  "rewrites": [
+    { "source": "/api/runs", "destination": "/data/runs.json" },
+    { "source": "/api/run/:id", "destination": "/data/run/:id.json" },
+    { "source": "/simple", "destination": "/simple.html" }
+  ]
+}

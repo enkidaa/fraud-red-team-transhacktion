@@ -1,0 +1,110 @@
+# Fraud Red Team — run report `{{ r.run.run_id }}`
+
+Scenario **{{ r.run.scenario_id }}** · seed {{ r.run.seed }} · target `{{ r.run.target }}` · status **{{ r.run.status }}**{% if r.run.stop_reason %} ({{ r.run.stop_reason }}){% endif %}{% if r.run.dry_run %} · dry-run{% endif %} · generated {{ r.generated_at.strftime("%Y-%m-%d %H:%M UTC") }}
+{% if r.expectations_passed is true %}
+
+Regression expectations: **met**
+{% elif r.expectations_passed is false %}
+
+Regression expectations: **missed** — {{ r.expectation_failures|join("; ") }}
+{% endif %}
+
+| Protection score | Fraud that got through | Good customers turned away | Honest sales sent to 3DS |
+|---|---|---|---|
+| **{{ m.protection_score|num }}/100** | € {{ m.simulated_loss_minor|eur }} | € {{ m.legit_blocked_amount_minor|eur }} | € {{ m.legit_challenged_amount_minor|eur }} |
+
+| Detection rate | False positives | Legitimate sent to 3DS | Simulated loss |
+|---|---|---|---|
+| {{ m.detection_rate|pct }} | {{ m.false_positive_rate|pct }} | {{ m.legit_challenge_rate|pct }} | € {{ m.simulated_loss_minor|eur }} |
+
+## 1. Executive summary
+
+{% for b in r.executive_summary %}
+- {{ b }}
+{% endfor %}
+
+## 2. Map of weak spots
+
+{% for f in r.findings %}
+### {{ loop.index }}. [{{ f.severity|sev }}] {{ f.title }}
+
+- Scenario: `{{ f.scenario }}` · key `{{ f.finding_key }}` · impact **€ {{ f.impact_minor|eur }}**
+- {{ f.description }}
+- Exact conditions:
+{% for c in f.conditions %}
+  - {{ c|cond }}
+{% endfor %}
+- Evidence: {% for e in f.evidence %}`{{ e }}`{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
+
+- **Fix**: {{ f.countermeasure }}
+- Stripe Radar rule: `{{ f.radar_rule or "n/a" }}`
+- Open Bank Project control: `{{ f.obp_control or "n/a" }}`
+
+{% else %}
+No weak spots: no fraudulent payment was approved.
+
+{% endfor %}
+## 3. Metrics by scenario
+
+| Scenario | Payments | Frauds | Legitimate | Detection rate | End-to-end block | False positives | Legitimate in 3DS | Precision | Loss (€) | Time-to-detect |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+{% for s in r.metrics_by_scenario + [m] %}
+| {{ "**Total**" if s.scope == "overall" else s.scope }} | {{ s.n_payments }} | {{ s.n_fraud }} | {{ s.n_legit }} | {{ s.detection_rate|pct }} | {{ s.end_to_end_block_rate|pct }} | {{ s.false_positive_rate|pct }} | {{ s.legit_challenge_rate|pct }} | {{ s.precision|pct }} | {{ s.simulated_loss_minor|eur }} | {% if s.time_to_detect_attempts is not none %}{{ s.time_to_detect_attempts|num }} tries, {{ (s.time_to_detect_sim_seconds / 60)|num }} min{% else %}n/a{% endif %} |
+{% endfor %}
+
+## 4. False positive analysis
+
+{% if r.false_positives %}
+| Customer type | Reason code | Cases | Examples |
+|---|---|---:|---|
+{% for g in r.false_positives %}
+| {{ g.persona }} | `{{ g.reason_code }}` | {{ g.count }} | {{ g.examples|join(", ") }} |
+{% endfor %}
+{% else %}
+No legitimate customer was blocked by the engine.
+{% endif %}
+{% if r.fairness %}
+
+### Fairness by customer profile (simulated profiles)
+
+| Profile | Payments | Blocked | In 3DS | Block rate | Vs regular customers | Lost sales (€) | Flag |
+|---|---:|---:|---:|---:|---:|---:|---|
+{% for g in r.fairness %}
+| {{ g.profile }} | {{ g.n_payments }} | {{ g.blocked }} | {{ g.challenged }} | {{ g.block_rate|pct }} | {% if g.ratio_vs_reference is not none %}{{ g.ratio_vs_reference|num }}×{% else %}n/a{% endif %} | {{ g.blocked_amount_minor|eur }} | {{ g.note }} |
+{% endfor %}
+{% endif %}
+
+## 5. Rules an outsider can guess vs real rules
+
+{% if r.inferred_rules %}
+| Guessed rule | Confidence | Samples | Real rule | Real value | Absolute error |
+|---|---:|---:|---|---:|---:|
+{% for ir in r.inferred_rules %}
+| {{ ir|inferred }} | {{ ir.confidence|pct(0) }} | {{ ir.samples }} | {{ ir.matched_rule_id or "no match" }} | {{ ir.true_value|value if ir.true_value is not none else "n/a" }} | {{ ir.abs_error|num(2) }} |
+{% endfor %}
+{% else %}
+Not enough data to guess thresholds.
+{% endif %}
+
+## 6. What to fix first
+
+{% for rec in r.recommendations %}
+{{ loop.index }}. {{ rec }}
+{% else %}
+No recommendations.
+{% endfor %}
+
+## Live settlements
+
+{% if r.live_settlements %}
+| Rail | Reference | Status | Amount | Final outcome | Simulated fraud | Payment |
+|---|---|---|---:|---|---|---|
+{% for s in r.live_settlements %}
+| {{ "Stripe" if s.rail == "stripe" else ("OBP" if s.rail == "obp" else s.rail) }} | `{{ s.ref or "n/a" }}` | {{ s.status or "n/a" }} | {{ s.currency }} {{ s.amount_minor|eur }} | {{ s.final_status|final }} | {{ "yes" if s.is_fraud else "no" }} | {{ s.payment_id or "n/a" }} |
+{% endfor %}
+{% else %}
+No live settlement in this run.
+{% endif %}
+
+---
+Synthetic data only (fictitious 99xxxx BINs, documentation IPs, @example.com identities). No full card number in this report.

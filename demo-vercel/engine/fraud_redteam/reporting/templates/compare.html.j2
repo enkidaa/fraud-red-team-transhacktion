@@ -1,0 +1,105 @@
+{% import "_macros.html.j2" as ui %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraud Red Team · comparison {{ cmp.run_a }} → {{ cmp.run_b }}</title>
+<style>
+{% include "_style.css.j2" %}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Fraud Red Team — before and after</h1>
+    <div class="sub">Regression test of the rules: did the change close weak spots without raising false positives?</div>
+    <div class="meta">
+      <span class="chip">Before (A): {{ cmp.run_a }} · {{ a.run.scenario_id }}</span>
+      <span class="chip">After (B): {{ cmp.run_b }} · {{ b.run.scenario_id }}</span>
+      <span class="chip">{{ counts.closed }} closed</span>
+      <span class="chip">{{ counts.new }} new</span>
+      <span class="chip">{{ counts.persistent }} still open</span>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+  <div class="verdict {{ 'ok' if ok else 'ko' }}">{{ headline }}</div>
+
+  {% set ma = a.metrics_overall %}{% set mb = b.metrics_overall %}
+  <h2>Key numbers</h2>
+  <div class="card" style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Metric</th><th>Before (A)</th><th>After (B)</th><th class="num">Delta (B − A)</th></tr></thead>
+      <tbody>
+        {% set d = cmp.metric_deltas.overall.protection_score %}
+        <tr style="font-weight:650">
+          <td>Protection score (0-100)</td><td class="num" style="text-align:left">{{ ma.protection_score|num }}</td>
+          <td class="num" style="text-align:left">{{ mb.protection_score|num }}</td>
+          <td class="num {{ d|delta_class('protection_score') }}">{{ d|delta('protection_score') }}</td>
+        </tr>
+        {% for name in ["legit_blocked_amount_minor", "legit_challenged_amount_minor"] %}
+        {% set d = cmp.metric_deltas.overall[name] %}
+        <tr>
+          <td>{{ name|metric }}</td><td class="num" style="text-align:left">€ {{ ma[name]|eur }}</td>
+          <td class="num" style="text-align:left">€ {{ mb[name]|eur }}</td>
+          <td class="num {{ d|delta_class(name) }}">€ {{ d|delta(name) }}</td>
+        </tr>
+        {% endfor %}
+      {% for name, series in [("detection_rate", "s1"), ("false_positive_rate", "s2"), ("legit_challenge_rate", "s2"), ("end_to_end_block_rate", "s1")] %}
+        {% set d = cmp.metric_deltas.overall[name] %}
+        <tr>
+          <td>{{ name|metric }}</td>
+          {{ ui.barcell(ma[name], series, name|metric ~ " A") }}
+          {{ ui.barcell(mb[name], series, name|metric ~ " B") }}
+          <td class="num {{ d|delta_class(name) }}">{{ d|delta(name) }}</td>
+        </tr>
+      {% endfor %}
+        {% set d = cmp.metric_deltas.overall.simulated_loss_minor %}
+        <tr>
+          <td>Simulated loss</td><td class="num" style="text-align:left">€ {{ ma.simulated_loss_minor|eur }}</td>
+          <td class="num" style="text-align:left">€ {{ mb.simulated_loss_minor|eur }}</td>
+          <td class="num {{ d|delta_class('simulated_loss_minor') }}">€ {{ d|delta('simulated_loss_minor') }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Weak spots <span class="n">matched by key</span></h2>
+  <div class="card" style="overflow-x:auto">
+  {% if cmp.findings %}
+    <table>
+      <thead><tr><th>Status</th><th>Weak spot</th><th>Key</th></tr></thead>
+      <tbody>
+      {% for i in cmp.findings %}
+        <tr>
+          <td><span class="state {{ i.state }}">{{ {"closed": "CLOSED", "new": "NEW", "persistent": "STILL OPEN"}[i.state] }}</span></td>
+          <td>{{ i.title }}</td><td class="mono">{{ i.finding_key }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty">No weak spots in either run.</p>
+  {% endif %}
+  </div>
+
+  <h2>Changes by scenario</h2>
+  <div class="card" style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Metric</th>{% for scope in cmp.metric_deltas %}<th class="num">{{ "Total" if scope == "overall" else scope }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for name in metric_names %}
+        <tr>
+          <td>{{ name|metric }}</td>
+          {% for scope, row in cmp.metric_deltas.items() %}<td class="num {{ row[name]|delta_class(name) }}">{{ row[name]|delta(name) }}</td>{% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <footer>Delta = B − A. Light violet: the change improves the defence. Underlined: it makes it worse.</footer>
+</div>
+</body>
+</html>

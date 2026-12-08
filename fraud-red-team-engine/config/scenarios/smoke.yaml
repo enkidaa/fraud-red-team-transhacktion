@@ -1,0 +1,45 @@
+# Tiny run for tests and CI: one card tester and three legitimate customers, one simulated hour.
+# Legit rates are compressed so that each customer buys at least once inside the hour.
+schema_version: 1
+id: smoke
+description: One card tester against three legitimate customers over one simulated hour (no settlement)
+target: mock-local
+seed: 7
+simulated_start: "2026-01-05T08:00:00Z"
+simulated_duration: 1h
+budget:
+  max_transactions: 80
+  max_wall_clock: 60s
+  max_llm_calls: 0
+settlement:
+  stripe: {enabled: false}
+  obp: {enabled: false}
+agents:
+  - type: card_testing
+    count: 1
+    start_offset: 5m
+    params:
+      card_pool_size: 20
+      max_attempts: 25
+      interval_seconds: [5, 30]
+  - type: benign_regular
+    count: 1
+    params:
+      purchases_per_week: [250, 350]   # about one purchase every 30-40 minutes
+      max_attempts: 5
+  - type: benign_traveler
+    count: 1
+    params:
+      home_country: IT
+      travel_country: US
+      purchases_per_day: [30, 40]
+      trip_start_days: [0, 0]
+      trip_length_days: [1, 1]
+      max_attempts: 5
+  - type: benign_new_customer
+    count: 1
+    params:
+      first_purchase_delay_hours: [0.1, 0.5]
+      followup_purchases: 0
+expectations:
+  max_false_positive_rate: 0.5

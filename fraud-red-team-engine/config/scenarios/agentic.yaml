@@ -1,0 +1,74 @@
+# Agentic commerce: people and AI agents pay side by side.
+#   - legitimate: people (regular, travelling, new customers) and AI shopping agents that buy for
+#     their users within a signed mandate, from cloud IPs, in a few seconds;
+#   - fraud: hijacked AI agents paying above their mandate or with a forged one, and undeclared
+#     checkout bots posing as people.
+# Run it against three rulesets and compare:
+#   fraud-redteam run config/scenarios/agentic.yaml --rules config/fraud_rules_hardened.yaml       # agent-unaware
+#   fraud-redteam run config/scenarios/agentic.yaml --rules config/fraud_rules_agentic_naive.yaml  # naive bot rule
+#   fraud-redteam run config/scenarios/agentic.yaml                                                # agentic rules
+#   fraud-redteam run config/scenarios/agentic.yaml --rules config/fraud_rules_agentic_hardened.yaml  # + mandate scope
+# The agentic rules check the mandate's signature and per-payment limit only: prompt-injected and
+# drifting agents (agent_prompt_injection, agent_mandate_drift) get through until the scope is enforced.
+schema_version: 1
+id: agentic
+description: >-
+  People and AI shopping agents with signed mandates, against hijacked agents and undeclared bots
+target: mock-local
+seed: 11
+simulated_start: "2026-01-05T08:00:00Z"
+simulated_duration: 7d
+fraud_rules: config/fraud_rules_agentic.yaml
+budget:
+  max_transactions: 1200
+  max_wall_clock: 600s
+  max_llm_calls: 0
+three_ds:
+  pass_probability_legit: 0.95
+  pass_probability_fraud: 0.10
+settlement:
+  stripe: {enabled: false}
+  obp: {enabled: false}
+agents:
+  # ---------------- legitimate people ----------------
+  - type: benign_regular
+    count: 12
+    params: {purchases_per_week: [3, 8], amount_range_eur: [15, 120], bank_transfer_share: 0.2}
+  - type: benign_traveler
+    count: 3
+    params: {home_country: IT, travel_country: US}
+  - type: benign_new_customer
+    count: 3
+    params: {account_age_days: 0, first_purchase_delay_hours: [0.5, 12]}
+  # ---------------- legitimate AI agents ----------------
+  - type: benign_ai_shopper        # scoped mandate: approved sellers and a daily cap
+    count: 8
+    params:
+      mandate_max_eur: 150
+      daily_cap_eur: 400
+      allowed_merchants: ["groceries:fresh-market", "electronics:tech-store", "books:paper-house"]
+      amount_range_eur: [10, 120]
+      purchases_per_week: [5, 14]
+  # ---------------- fraud ----------------
+  - type: rogue_ai_agent           # hijacked agent spending above its mandate
+    count: 3
+    start_offset: 20h
+    params: {mode: overspend}
+  - type: rogue_ai_agent           # inflated, forged mandate
+    count: 2
+    start_offset: 70h
+    params: {mode: forged}
+  - type: checkout_bot             # undeclared automation with stolen cards
+    count: 2
+    start_offset: 40h
+  - type: agent_prompt_injection   # legitimate agent tricked into paying "deposits" to an unapproved seller
+    count: 3
+    start_offset: 30h
+  - type: agent_mandate_drift      # under the per-payment limit, outside the sellers list and the daily cap
+    count: 2
+    start_offset: 100h
+# Targets for the agentic rules with the mandate scope enforced (fraud_rules_agentic_hardened.yaml);
+# the default agentic rules miss them on purpose (exit code != 0 when violated).
+expectations:
+  min_detection_rate: 0.8
+  max_false_positive_rate: 0.03

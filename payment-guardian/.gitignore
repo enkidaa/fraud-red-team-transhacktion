@@ -1,0 +1,13 @@
+.env
+.venv
+.venv.nosync/
+__pycache__/
+.pytest_cache/
+decisions.jsonl
+data/transactions.csv
+models/*.joblib
+.env.*
+!.env.example
+*.pyc
+.DS_Store
+*.icloud

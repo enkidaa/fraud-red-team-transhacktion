@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Moodboard · direzioni visive (non decise)</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css" rel="stylesheet">
+<style>
+  /* moodboard di lavoro: tutto qui è esplorazione, niente è deciso */
+  body { margin: 0; font-family: 'IBM Plex Sans', system-ui, sans-serif; background: #ECEAE4; color: #1B1A17; }
+  header { padding: 32px 48px 8px; }
+  header h1 { font-family: 'Space Grotesk'; font-weight: 500; font-size: 28px; margin: 0; }
+  header p { margin: 6px 0 0; color: #6B665C; }
+  .pill { display: inline-block; font: 500 12px 'IBM Plex Mono'; background: #1B1A17; color: #ECEAE4; padding: 3px 10px; border-radius: 99px; margin-right: 6px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr)); gap: 24px; padding: 24px 48px 48px; }
+  .dir { background: #fff; border-radius: 16px; padding: 20px; border: 1px solid #DDD8CC; }
+  .dir h2 { font: 500 18px 'Space Grotesk'; margin: 0; }
+  .dir .sub { color: #6B665C; font-size: 14px; margin: 4px 0 12px; }
+  .sw { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .sw div { font: 11px 'IBM Plex Mono'; color: #6B665C; width: 62px; }
+  .sw span { display: block; height: 30px; border-radius: 6px; border: 1px solid rgba(0,0,0,.08); margin-bottom: 3px; }
+  .stage { border-radius: 12px; padding: 20px; min-height: 190px; position: relative; overflow: hidden; }
+  .notes { font-size: 13px; color: #444; margin: 12px 0 0; line-height: 1.6; }
+  .notes b { font-weight: 500; }
+
+  /* A · sala di controllo */
+  .A { background: #0B1016; color: #E8EEF4; font-family: 'Space Grotesk'; }
+  .A .meta { font: 12px 'JetBrains Mono'; color: #7D8A99; }
+  .A .bar { height: 6px; background: #141B24; border-radius: 3px; margin-top: 14px; }
+  .A .bar i { display: block; height: 6px; width: 0; background: #FF6B4A; border-radius: 3px; animation: fill 1.6s .4s ease-out forwards; }
+  @keyframes fill { to { width: 92%; } }
+
+  /* B · notaio digitale */
+  .B { background: #F5F1E8; }
+  .B .rcpt { background: #FFFDF8; border: 1px solid #D9D2C3; border-radius: 8px; padding: 16px; position: relative; }
+  .B .stamp { position: absolute; right: 16px; top: 16px; border: 2px solid #C2410C; color: #C2410C; border-radius: 6px; padding: 2px 10px; font: 500 13px 'IBM Plex Mono'; transform: rotate(-6deg) scale(2.4); opacity: 0; animation: stamp .35s 1.2s cubic-bezier(.2,1.4,.4,1) forwards; }
+  @keyframes stamp { to { transform: rotate(-6deg) scale(1); opacity: 1; } }
+
+  /* C · semaforo svizzero */
+  .C { background: #fff; font-family: 'Inter Tight'; padding: 0; display: grid; grid-template-columns: 1fr 150px; border: 1px solid #eee; }
+  .C .blk { background: #E5484D; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-weight: 600; font-size: 18px; }
+
+  /* D · /dev/trust black box */
+  .D { background: #080B12; color: #F6F9FC; font-family: 'IBM Plex Mono';
+       background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px); background-size: 24px 24px; }
+  .D .old { color: #5B6476; }
+  .D .new { color: #F6F9FC; }
+  .D .cur { display: inline-block; width: 10px; height: 18px; background: #00D4FF; vertical-align: -3px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .D .tag { font: 700 26px 'Space Grotesk'; margin-top: 18px; line-height: 1.2; }
+  .D .tag em { font-style: normal; color: #FF6B35; }
+
+  .states { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 48px 48px; }
+  .st { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #DDD8CC; border-radius: 10px; padding: 10px 14px; font-weight: 500; }
+  .st i { font-size: 22px; }
+  .bar-tools { display: flex; gap: 8px; flex-wrap: wrap; padding: 16px 48px 0; align-items: center; }
+  .bar-tools button { font: 500 14px 'IBM Plex Sans'; padding: 8px 14px; border-radius: 8px; border: 1px solid #C9C2B2; background: #fff; cursor: pointer; }
+  .bar-tools button[aria-pressed="true"] { background: #1B1A17; color: #fff; border-color: #1B1A17; }
+  .bar-tools .sep { width: 1px; height: 24px; background: #C9C2B2; margin: 0 6px; }
+  /* vista singola: una direzione grande, come sul proiettore */
+  main.solo { grid-template-columns: 1fr; max-width: 1100px; margin: 0 auto; }
+  main.solo .stage:not(.E) { zoom: 1.6; }
+  .dir.wide { grid-column: 1 / -1; }
+
+  /* E · lancio cinematico */
+  .E { background: #080809; color: #E8E8E6; padding: 0; height: 420px; font-family: 'Inter Tight'; }
+  .E canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .E .ov { position: absolute; inset: 0; padding: 28px 32px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+  .E .kick { font: 12px 'JetBrains Mono'; color: #70716D; letter-spacing: .04em; }
+  .E h3 { font-weight: 500; font-size: 40px; line-height: 1.05; letter-spacing: -1px; margin: 8px 0 0; max-width: 9ch; }
+  .E h3 span { color: #70716D; }
+  .E ol { list-style: none; margin: 0; padding: 0; font: 13px 'JetBrains Mono'; display: grid; gap: 6px; max-width: 360px; }
+  .E li { display: flex; justify-content: space-between; gap: 12px; color: #9A9B97; border-top: 1px solid #2B2C2C; padding-top: 6px; transition: color 200ms ease-out; }
+  .E li b { font-weight: 500; white-space: nowrap; }
+  .E li.ok b { color: #A9B2FF; }
+  .E li.ko { color: #E8E8E6; }
+  .E li.ko b { color: #FF6B35; }
+  main.proj { filter: contrast(.72) brightness(1.18) saturate(.8); }
+  main.cb { filter: url(#deutan); }
+  main.proj.cb { filter: url(#deutan) contrast(.72) brightness(1.18) saturate(.8); }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .A .bar i { width: 92%; } .B .stamp { opacity: 1; transform: rotate(-6deg); } }
+</style>
+</head>
+<body>
+<header>
+  <span class="pill">WIP</span><span class="pill">nessuna direzione scelta</span>
+  <h1>Direzioni visive · pagamenti degli agenti AI</h1>
+  <p>Stesso caso in tutte: richiesta cuffie max € 200 → il venditore incassa € 1.249. Ricarica la pagina per rivedere le animazioni.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="deutan"><feColorMatrix type="matrix" values="0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0"/></filter></svg>
+<div class="bar-tools" role="toolbar" aria-label="Confronto">
+  <button data-show="all" aria-pressed="true">Tutte</button>
+  <button data-show="A" aria-pressed="false">A</button>
+  <button data-show="B" aria-pressed="false">B</button>
+  <button data-show="C" aria-pressed="false">C</button>
+  <button data-show="D" aria-pressed="false">D</button>
+  <button data-show="E" aria-pressed="false">E</button>
+  <span class="sep"></span>
+  <button data-toggle="proj" aria-pressed="false">Simula proiettore</button>
+  <button data-toggle="cb" aria-pressed="false">Simula daltonismo (rosso-verde)</button>
+</div>
+
+<main>
+  <section class="dir">
+    <h2>A · Sala di controllo</h2>
+    <p class="sub">Scuro, preciso, monitoraggio live. Space Grotesk + JetBrains Mono.</p>
+    <div class="sw">
+      <div><span style="background:#0B1016"></span>#0B1016</div><div><span style="background:#141B24"></span>#141B24</div><div><span style="background:#E8EEF4"></span>#E8EEF4</div><div><span style="background:#4FD1C5"></span>#4FD1C5</div>
+      <div><span style="background:#2BB673"></span>ok</div><div><span style="background:#F2B233"></span>verifica</div><div><span style="background:#8B9CFF"></span>sospeso</div><div><span style="background:#FF6B4A"></span>bloccato</div>
+    </div>
+    <div class="stage A">
+      <div style="display:flex;justify-content:space-between"><span class="meta">AGT-07 · shopping-agent</span><span style="color:#FF6B4A;border:1px solid #FF6B4A;border-radius:6px;padding:2px 10px"><i class="ti ti-octagon"></i> Bloccato</span></div>
+      <div style="font-size:40px;font-weight:500;margin-top:10px">€ 1.249,00</div>
+      <div style="color:#9FB0C2">Richiesto max € 200 → incassato da <span style="font-family:'JetBrains Mono';color:#4FD1C5">acme-electr0nics.co</span></div>
+      <div class="bar"><i></i></div><div class="meta" style="margin-top:4px">rischio 92/100</div>
+    </div>
+    <p class="notes"><b>Pro:</b> perfetta per lo schermo “wow” dell’attacco. <b>Contro:</b> prevedibile; scuro perde contrasto in sala illuminata.</p>
+  </section>
+
+  <section class="dir">
+    <h2>B · Notaio digitale</h2>
+    <p class="sub">Carta, inchiostro, timbri: ogni pagamento ha la sua ricevuta firmata. Instrument Serif + IBM Plex.</p>
+    <div class="sw">
+      <div><span style="background:#F5F1E8"></span>#F5F1E8</div><div><span style="background:#FFFDF8"></span>#FFFDF8</div><div><span style="background:#1B1A17"></span>#1B1A17</div><div><span style="background:#2340C8"></span>#2340C8</div>
+      <div><span style="background:#1F7A55"></span>ok</div><div><span style="background:#B7791F"></span>verifica</div><div><span style="background:#5B5BD6"></span>sospeso</div><div><span style="background:#C2410C"></span>bloccato</div>
+    </div>
+    <div class="stage B">
+      <div class="rcpt">
+        <div style="font-family:'Instrument Serif';font-size:30px;line-height:1.1">Ricevuta n. 0047</div>
+        <div style="font:12px 'IBM Plex Mono';color:#6B665C;margin-bottom:8px">sha256 · 9f2c…a71e · sigillata 14:02:11</div>
+        <div style="line-height:1.9">
+          <div><i class="ti ti-circle-check" style="color:#1F7A55"></i> L’utente ha chiesto: cuffie, max € 200</div>
+          <div><i class="ti ti-circle-check" style="color:#1F7A55"></i> L’agente ha ordinato: cuffie, € 189</div>
+          <div><i class="ti ti-circle-x" style="color:#C2410C"></i> Il venditore ha incassato: <b>€ 1.249</b></div>
+        </div>
+        <div class="stamp">BLOCCATO</div>
+      </div>
+    </div>
+    <p class="notes"><b>Pro:</b> la più memorabile, mette la “scheda prove” al centro; ottima su proiettore. <b>Contro:</b> lo schermo “wow” va inventato.</p>
+  </section>
+
+  <section class="dir">
+    <h2>C · Semaforo svizzero</h2>
+    <p class="sub">Bianco, numeri enormi, blocchi di stato pieni. Inter Tight + JetBrains Mono.</p>
+    <div class="sw">
+      <div><span style="background:#FFFFFF"></span>#FFFFFF</div><div><span style="background:#F2F2F0"></span>#F2F2F0</div><div><span style="background:#0A0A0A"></span>#0A0A0A</div><div><span style="background:#2F5BFF"></span>#2F5BFF</div>
+      <div><span style="background:#00A372"></span>ok</div><div><span style="background:#FFB000"></span>verifica</div><div><span style="background:#7A5CFF"></span>sospeso</div><div><span style="background:#E5484D"></span>bloccato</div>
+    </div>
+    <div class="stage C">
+      <div style="padding:20px">
+        <div style="color:#555;font-size:14px">Pagamento #47 · shopping-agent</div>
+        <div style="font-size:56px;font-weight:800;letter-spacing:-2px;line-height:1.05">€ 1.249</div>
+        <div style="font-size:18px">Limite dell’utente: <b>€ 200</b></div>
+      </div>
+      <div class="blk"><i class="ti ti-hand-stop" style="font-size:36px"></i>Bloccato</div>
+    </div>
+    <p class="notes"><b>Pro:</b> massima leggibilità, la più veloce da fare. <b>Contro:</b> rischio app consumer generica.</p>
+  </section>
+
+  <section class="dir">
+    <h2>D · /dev/trust · Black box</h2>
+    <p class="sub">Dalla nota incollata: terminale Unix + controllo aerospaziale, richiamo a /dev/payments. Space Grotesk + IBM Plex Mono.</p>
+    <div class="sw">
+      <div><span style="background:#080B12"></span>#080B12</div><div><span style="background:#0A2540"></span>#0A2540</div><div><span style="background:#F6F9FC"></span>#F6F9FC</div><div><span style="background:#635BFF"></span>#635BFF</div>
+      <div><span style="background:#00D4FF"></span>#00D4FF</div><div><span style="background:#FF6B35"></span>#FF6B35</div>
+    </div>
+    <div class="stage D">
+      <div class="old">2010&nbsp;&nbsp;/dev/payments</div>
+      <div class="new">2026&nbsp;&nbsp;/dev/trust <span class="cur"></span></div>
+      <div class="tag">From proof of payment<br>to <em>proof of intent</em>.</div>
+    </div>
+    <p class="notes"><b>Pro:</b> storia forte e riconoscibile per una giuria Stripe; ottimo per apertura demo/slide. <b>Contro:</b> molto vicina ad A; il viola #635BFF non va usato come se fosse il brand ufficiale.</p>
+  </section>
+
+  <section class="dir wide">
+    <h2>E · Lancio cinematico (spunto: DesignCode 5)</h2>
+    <p class="sub">Quasi nero, oggetti che emergono dalla luce, linee sottili che collegano, etichette mono tra parentesi. Inter Tight + JetBrains Mono. Studio di movimento in WebGL: un pagamento attraversa tre strati di verifica.</p>
+    <div class="sw">
+      <div><span style="background:#080809"></span>#080809</div><div><span style="background:#2B2C2C"></span>#2B2C2C</div><div><span style="background:#70716D"></span>#70716D</div><div><span style="background:#141728"></span>#141728</div>
+      <div><span style="background:#2A2275"></span>#2A2275</div><div><span style="background:#635BFF"></span>#635BFF</div><div><span style="background:#FF6B35"></span>anomalia</div><div><span style="background:#E8E8E6"></span>#E8E8E6</div>
+    </div>
+    <div class="stage E" id="stageE">
+      <canvas id="glE" aria-hidden="true"></canvas>
+      <div class="ov">
+        <div><div class="kick">| PROOF OF INTENT |</div><h3>Every payment, <span>proven.</span></h3></div>
+        <ol aria-live="polite">
+          <li data-i="0">[01] intento utente · max € 200 <b>…</b></li>
+          <li data-i="1">[02] ordine agente · € 189 <b>…</b></li>
+          <li data-i="2">[03] incasso venditore · € 1.249 <b>…</b></li>
+        </ol>
+      </div>
+    </div>
+    <p class="notes"><b>Pro:</b> la più “lancio di un’azienda seria”; il 3D spiega il prodotto (il segnale si ferma allo strato sbagliato). <b>Contro:</b> la più costosa da costruire (Three.js), scuro sul proiettore, rischio “sito vetrina” invece di app. Uso realistico: apertura della demo e schermata “wow”, con le schermate di lavoro in una direzione più semplice.</p>
+  </section>
+</main>
+
+<div class="states">
+  <div class="st" style="color:#1F7A55"><i class="ti ti-circle-check"></i> Approvato</div>
+  <div class="st" style="color:#B7791F"><i class="ti ti-clock"></i> In verifica</div>
+  <div class="st" style="color:#5B5BD6"><i class="ti ti-player-pause"></i> Sospeso</div>
+  <div class="st" style="color:#C2410C"><i class="ti ti-hand-stop"></i> Bloccato</div>
+  <div class="st" style="color:#6B665C;font-weight:400">Ogni stato = colore + icona + parola (leggibile anche da daltonici)</div>
+</div>
+<script>
+  // tasti 1-4 = una direzione, 0 = tutte, P = proiettore, D = daltonismo
+  const main = document.querySelector('main');
+  const dirs = [...main.querySelectorAll('.dir')];
+  dirs.forEach((s, i) => s.dataset.dir = 'ABCDE'[i]);
+  const show = k => {
+    dirs.forEach(s => s.hidden = k !== 'all' && s.dataset.dir !== k);
+    main.classList.toggle('solo', k !== 'all');
+    document.querySelectorAll('[data-show]').forEach(b => b.setAttribute('aria-pressed', b.dataset.show === k));
+  };
+  const toggle = c => {
+    const on = main.classList.toggle(c);
+    document.querySelector(`[data-toggle="${c}"]`).setAttribute('aria-pressed', on);
+  };
+  document.querySelectorAll('[data-show]').forEach(b => b.onclick = () => show(b.dataset.show));
+  document.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => toggle(b.dataset.toggle));
+  addEventListener('keydown', e => {
+    const m = { '0': 'all', '1': 'A', '2': 'B', '3': 'C', '4': 'D', '5': 'E' }[e.key];
+    if (m) show(m);
+    if (e.key === 'p') toggle('proj');
+    if (e.key === 'd') toggle('cb');
+  });
+</script>
+<script type="module">
+  // studio di movimento E: segnale di pagamento che attraversa 3 strati di verifica
+  import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+  const stage = document.getElementById('stageE'), canvas = document.getElementById('glE');
+  const rows = [...stage.querySelectorAll('li')];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setClearColor(0x080809);
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x080809, 6, 12);
+  const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+
+  // colonna di luce a particelle (viola/indaco), più densa al centro
+  const N = 5000, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  const palette = [new THREE.Color('#2A2275'), new THREE.Color('#635BFF'), new THREE.Color('#A9B2FF')];
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  for (let i = 0; i < N; i++) {
+    const r = Math.abs(gauss()) * 0.9, a = Math.random() * Math.PI * 2;
+    pos.set([Math.cos(a) * r, (Math.random() - 0.5) * 6, Math.sin(a) * r], i * 3);
+    const c = palette[r < 0.15 ? 2 : r < 0.45 ? 1 : 0];
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  pg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const beam = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.018, vertexColors: true, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
+  scene.add(beam);
+
+  // tre strati di verifica: lastre sottili, bordi a filo
+  const ys = [1.1, 0, -1.1], GRAY = new THREE.Color('#70716D'), OK = new THREE.Color('#A9B2FF'), KO = new THREE.Color('#FF6B35');
+  const plates = ys.map(y => {
+    const g = new THREE.Group();
+    const geo = new THREE.BoxGeometry(2.4, 0.03, 1.5);
+    const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x141728, transparent: true, opacity: 0.55, depthWrite: false }));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: GRAY.clone(), transparent: true, opacity: 0.7 }));
+    g.add(fill, edge); g.position.set(0.9, y, 0); g.rotation.y = -0.5;
+    scene.add(g); return { g, edge };
+  });
+
+  // il segnale
+  const sig = new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.14, 24, 24), new THREE.MeshBasicMaterial({ color: 0x635BFF, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
+  sig.add(halo); scene.add(sig);
+  beam.position.x = sig.position.x = 0.9;
+
+  const setRow = (i, s) => { rows[i].className = s; rows[i].querySelector('b').textContent = s === 'ok' ? '✓ verificato' : s === 'ko' ? '✕ bloccato' : '…'; };
+  const size = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  addEventListener('resize', size); size();
+
+  // parallasse del puntatore con smorzamento
+  let px = 0, py = 0, tx = 0, ty = 0;
+  stage.addEventListener('pointermove', e => { const r = stage.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width - 0.5; ty = (e.clientY - r.top) / r.height - 0.5; });
+  stage.addEventListener('pointerleave', () => { tx = ty = 0; });
+
+  const LOOP = 6.5, easeOut = t => 1 - Math.pow(1 - t, 3);
+  const clock = new THREE.Clock();
+  function frame() {
+    const T = reduce ? 3.2 : clock.getElapsedTime(), t = T % LOOP;
+    // il segnale scende rallentando e si ferma sopra il terzo strato
+    const y = 2.6 - (2.6 - (ys[2] + 0.12)) * easeOut(Math.min(t / 3, 1));
+    sig.position.y = t < 6 ? y : 2.6;
+    halo.material.color.copy(t > 3 ? KO : OK);
+    plates.forEach((p, i) => {
+      const state = i < 2 ? (y < ys[i] ? 'ok' : '') : (t > 3 ? 'ko' : '');
+      const target = state === 'ok' ? OK : state === 'ko' ? KO : GRAY;
+      p.edge.material.color.lerp(target, reduce ? 1 : 0.12);
+      if (rows[i].className !== state) setRow(i, state);
+    });
+    beam.rotation.y += reduce ? 0 : 0.0008;
+    px += (tx - px) * 0.05; py += (ty - py) * 0.05;
+    cam.position.set(px * 1.2 - 0.2, 0.9 - py * 0.6, 7);
+    cam.lookAt(0.5, 0, 0);
+    renderer.render(scene, cam);
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  frame();
+</script>
+</body>
+</html>

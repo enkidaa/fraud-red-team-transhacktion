@@ -1,0 +1,131 @@
+/* Style of the Fraud Red Team site: near-black, graphite panels, one violet accent.
+   States are always carried by a word or icon, never by colour alone (violet family, no red/green). */
+/* No web fonts on purpose: the report must stay self-contained and work offline (a test enforces it).
+   If Inter Tight / JetBrains Mono are installed locally they are used, otherwise system fonts. */
+:root {
+  color-scheme: dark;
+  --bg: #080809;
+  --surface: rgba(12, 12, 14, .92);
+  --surface-2: #141415;
+  --border: #2b2c2c;
+  --text: #e8e8e6;
+  --text-2: #9a9b97;
+  --metal: #70716d;
+  --accent: #635bff;
+  --violet: #2a2275;
+  --ok: #a9b2ff;
+  --ko: #f1eeff;
+  --series-1: #635bff;
+  --series-2: #c9ceff;
+  --track: #1d1e1f;
+  --good: #a9b2ff;
+  --bad: #f1eeff;
+  --sev-critical: #f1eeff;
+  --sev-high: #c9ceff;
+  --sev-medium: #a9b2ff;
+  --sev-low: #70716d;
+  --code-bg: #141728;
+  --sans: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+header.top {
+  background:
+    radial-gradient(60% 140% at 85% 0%, rgba(99, 91, 255, .32) 0%, rgba(42, 34, 117, .18) 45%, transparent 75%),
+    var(--bg);
+  border-bottom: 1px solid var(--border);
+  color: var(--text); padding: 44px 0 52px;
+}
+header.top .wrap { padding-top: 0; padding-bottom: 0; }
+header.top h1 { margin: 0 0 10px; font-size: clamp(34px, 4.6vw, 56px); font-weight: 500; line-height: 1.02; letter-spacing: -0.03em; }
+header.top .sub { color: var(--text-2); font-size: 17px; max-width: 62ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.chip {
+  display: inline-block; padding: 3px 10px; border-radius: 6px; font: 12px var(--mono); letter-spacing: .02em;
+  background: transparent; color: var(--text-2); border: 1px solid var(--border);
+}
+.chip.ok { color: var(--ok); border-color: var(--ok); }
+.chip.ko { background: var(--ko); border-color: var(--ko); color: #141728; font-weight: 500; }
+h2 { font-size: clamp(26px, 2.6vw, 34px); font-weight: 500; margin: 56px 0 8px; letter-spacing: -0.03em; line-height: 1.1; }
+h2 .n { color: var(--metal); font: 13px var(--mono); margin-left: 8px; letter-spacing: .04em; }
+p.lead { color: var(--text-2); margin: 0 0 18px; max-width: 72ch; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: -30px; }
+@media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+.kpi {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  padding: 20px 20px 18px; backdrop-filter: blur(6px);
+}
+.kpi .label { font: 12px var(--mono); color: var(--metal); letter-spacing: .04em; text-transform: uppercase; }
+.kpi .value { font-size: clamp(34px, 3.4vw, 46px); font-weight: 500; letter-spacing: -0.03em; margin: 8px 0 4px; font-variant-numeric: tabular-nums; line-height: 1.05; color: #fff; }
+.kpi .hint { font-size: 14px; color: var(--text-2); }
+.kpi svg { display: block; margin-top: 12px; }
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  padding: 20px 22px;
+}
+ul.summary { margin: 0; padding-left: 20px; }
+ul.summary li { margin: 8px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+th { font: 500 11.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--metal); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+.barcell { white-space: nowrap; }
+.barcell span { display: inline-block; min-width: 54px; text-align: right; margin-left: 8px; font-variant-numeric: tabular-nums; }
+svg.bar { vertical-align: middle; }
+svg.bar .track { fill: var(--track); }
+svg.bar .s1 { fill: var(--series-1); }
+svg.bar .s2 { fill: var(--series-2); }
+.findings { display: grid; gap: 14px; }
+.finding { border-left: 3px solid var(--sev-low); }
+.finding.critical { border-left-color: var(--sev-critical); }
+.finding.high { border-left-color: var(--sev-high); }
+.finding.medium { border-left-color: var(--sev-medium); }
+.finding .head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.finding h3 { margin: 0; font-size: 19px; font-weight: 500; letter-spacing: -0.02em; }
+.finding .impact { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; }
+.finding .impact small { color: var(--text-2); font-weight: 400; }
+.finding .desc { color: var(--text-2); margin: 10px 0 12px; }
+.badge {
+  display: inline-block; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 6px; color: var(--text); background: transparent; border: 1px solid var(--sev-low);
+}
+.badge.critical { background: var(--sev-critical); border-color: var(--sev-critical); color: #141728; }
+.badge.high { background: var(--sev-high); border-color: var(--sev-high); color: #141728; }
+.badge.medium { border-color: var(--sev-medium); color: var(--sev-medium); }
+.badge.low { border-color: var(--sev-low); color: var(--metal); }
+.tag { font: 12px var(--mono); color: var(--text-2); background: transparent; border: 1px solid var(--border); padding: 2px 8px; border-radius: 6px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+.box h4 { margin: 0 0 8px; font: 500 11.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--metal); }
+.box ul { margin: 0; padding-left: 18px; }
+.counter { background: rgba(169, 178, 255, .07); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 12px; }
+.counter strong { display: block; margin-bottom: 2px; font-weight: 500; }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+.rule { display: block; background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-top: 6px; white-space: pre-wrap; word-break: break-word; color: #c9ceff; }
+.ev { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 8px; border-radius: 6px; background: transparent; border: 1px solid var(--border); font-family: var(--mono); }
+.rail { display: inline-block; font: 500 11px var(--mono); letter-spacing: .04em; padding: 2px 8px; border-radius: 6px; color: var(--text); border: 1px solid var(--border); }
+.rail.stripe { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rail.obp { background: var(--violet); border-color: var(--violet); color: #dfe1ff; }
+.rail.simulated { color: var(--metal); }
+.yes { color: var(--bad); font-weight: 600; }
+.no { color: var(--good); font-weight: 600; }
+.better { color: var(--good); font-weight: 600; }
+.worse { color: var(--bad); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.flat { color: var(--text-2); }
+ol.recs li { margin: 10px 0; }
+.empty { color: var(--text-2); font-style: italic; }
+footer { margin-top: 56px; color: var(--metal); font: 13px var(--mono); border-top: 1px solid var(--border); padding-top: 16px; }
+.verdict { font-size: 19px; font-weight: 500; padding: 18px 22px; border-radius: 16px; margin-top: -30px; background: var(--surface); border: 1px solid var(--border); letter-spacing: -0.02em; }
+.verdict.ok { border-left: 4px solid var(--ok); }
+.verdict.ko { border-left: 4px solid var(--ko); }
+.state { display: inline-block; font: 500 11px var(--mono); padding: 2px 8px; border-radius: 6px; letter-spacing: .06em; text-transform: uppercase; border: 1px solid currentColor; }
+.state.closed { color: var(--ok); }
+.state.new { background: var(--ko); border-color: var(--ko); color: #141728; }
+.state.persistent { color: var(--metal); }

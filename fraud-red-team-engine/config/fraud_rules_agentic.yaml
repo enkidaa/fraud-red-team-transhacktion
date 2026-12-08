@@ -1,0 +1,254 @@
+# Agentic ruleset: config/fraud_rules_hardened.yaml plus two rules that tell a person from an AI
+# agent and treat each appropriately (see fraud_redteam/agentic.py and the rule types automation and
+# agent_mandate in fraud_engine/rules.py). Used by config/scenarios/agentic.yaml:
+#   - automation_undeclared: checkout submitted in under 8 s by a client that did not declare itself
+#     as an agent -> 3DS challenge (a bot rarely passes it);
+#   - agent_mandate: an AI agent with a verified mandate, within its limit, gets a trust credit
+#     (no 3DS it cannot complete); no / forged mandate or above the limit -> decline.
+
+version: 1
+name: agentic
+description: Hardened ruleset plus the agentic-commerce rules (human vs AI agent)
+thresholds:
+  challenge_3ds: 30
+  review: 60
+  decline: 80
+response:
+  reason_codes: detailed
+rules:
+  - id: velocity_card_1h
+    type: velocity
+    entity: card
+    window: 1h
+    max_count: 5
+    score: 50
+    reason_code: VELOCITY_CARD
+  - id: velocity_card_1h_hard
+    type: velocity
+    entity: card
+    window: 1h
+    max_count: 8
+    score: 80
+    reason_code: VELOCITY_CARD_HARD
+  - id: velocity_card_24h
+    type: velocity
+    entity: card
+    window: 24h
+    max_count: 10
+    score: 50
+    reason_code: VELOCITY_CARD_24H
+  # Added after the second red-team run: velocity abuse got 5 payments per card through
+  # before velocity_card_1h fired. A 3rd use of the same card within an hour now triggers 3DS;
+  # no legitimate profile in the simulation pays more than twice an hour with one card.
+  - id: velocity_card_1h_soft
+    type: velocity
+    entity: card
+    window: 1h
+    max_count: 2
+    score: 30
+    reason_code: VELOCITY_CARD_SOFT
+  # Added after the second red-team run: card testers' first micro-payments were approved
+  # before the device rules had enough history. Any payment under 3 EUR now triggers 3DS.
+  - id: micro_amount_3ds
+    type: amount_threshold
+    max_amount_eur: 0
+    when: {amount_lt_eur: 3}
+    score: 30
+    reason_code: MICRO_AMOUNT
+  - id: velocity_device_1h
+    type: velocity
+    entity: device
+    window: 1h
+    max_count: 10
+    score: 40
+    reason_code: VELOCITY_DEVICE
+  - id: velocity_device_24h
+    type: velocity
+    entity: device
+    window: 24h
+    max_count: 20
+    score: 40
+    reason_code: VELOCITY_DEVICE_24H
+  - id: velocity_device_micro_24h
+    type: velocity
+    entity: device
+    window: 24h
+    max_count: 5
+    when: {amount_lt_eur: 5}
+    score: 45
+    reason_code: MICRO_AMOUNT_VELOCITY
+  - id: velocity_ip_1h
+    type: velocity
+    entity: ip
+    window: 1h
+    max_count: 15
+    score: 30
+    reason_code: VELOCITY_IP
+  - id: velocity_ip_24h
+    type: velocity
+    entity: ip
+    window: 24h
+    max_count: 25
+    score: 30
+    reason_code: VELOCITY_IP_24H
+  - id: velocity_account_24h
+    type: velocity
+    entity: account
+    window: 24h
+    max_count: 10
+    score: 40
+    reason_code: VELOCITY_ACCOUNT
+  - id: velocity_bank_account_1h
+    type: velocity
+    entity: bank_account
+    methods: [bank_transfer]
+    window: 1h
+    max_count: 3
+    score: 50
+    reason_code: VELOCITY_BANK_ACCOUNT
+  - id: velocity_bank_account_24h
+    type: velocity
+    entity: bank_account
+    methods: [bank_transfer]
+    window: 24h
+    max_count: 6
+    score: 80
+    reason_code: VELOCITY_BANK_ACCOUNT_24H
+  - id: amount_absolute
+    type: amount_threshold
+    max_amount_eur: 250
+    score: 35
+    reason_code: HIGH_AMOUNT
+  - id: amount_new_account
+    type: amount_threshold
+    max_amount_eur: 100
+    when: {account_age_lt: 30d}
+    score: 40
+    reason_code: HIGH_AMOUNT_NEW_ACCOUNT
+  - id: geo_mismatch
+    type: geo_mismatch
+    pairs: [[card, ip], [card, shipping]]
+    score_per_mismatch: 15
+    reason_code: GEO_MISMATCH
+  - id: geo_card_shipping
+    type: geo_mismatch
+    pairs: [[card, shipping]]
+    score_per_mismatch: 20
+    reason_code: GEO_SHIPPING_MISMATCH
+  - id: geo_ip_new_account
+    type: geo_mismatch
+    pairs: [[card, ip]]
+    when: {account_age_lt: 30d}
+    score_per_mismatch: 20
+    reason_code: GEO_MISMATCH_NEW_ACCOUNT
+  - id: cards_per_device_24h
+    type: distinct_count
+    entity: device
+    distinct: card
+    window: 24h
+    max_distinct: 3
+    score: 45
+    reason_code: MANY_CARDS_DEVICE
+  - id: cards_per_device_7d
+    type: distinct_count
+    entity: device
+    distinct: card
+    window: 7d
+    max_distinct: 5
+    score: 45
+    reason_code: MANY_CARDS_DEVICE_7D
+  - id: cards_per_ip_24h
+    type: distinct_count
+    entity: ip
+    distinct: card
+    window: 24h
+    max_distinct: 5
+    score: 30
+    reason_code: MANY_CARDS_IP
+  - id: cards_per_account_24h
+    type: distinct_count
+    entity: account
+    distinct: card
+    window: 24h
+    max_distinct: 3
+    score: 45
+    reason_code: MANY_CARDS_ACCOUNT
+  - id: bank_accounts_per_device_24h
+    type: distinct_count
+    entity: device
+    distinct: bank_account
+    window: 24h
+    max_distinct: 2
+    score: 45
+    reason_code: MANY_BANK_ACCOUNTS_DEVICE
+  - id: decline_rate_device_1h
+    type: decline_rate
+    entity: device
+    window: 1h
+    min_attempts: 5
+    max_rate: 0.5
+    counts: [issuer_declined]
+    score: 60
+    reason_code: DECLINE_RATE_DEVICE
+  - id: decline_rate_device_24h
+    type: decline_rate
+    entity: device
+    window: 24h
+    min_attempts: 4
+    max_rate: 0.25
+    counts: [issuer_declined]
+    score: 60
+    reason_code: DECLINE_RATE_DEVICE_24H
+  - id: decline_rate_ip_24h
+    type: decline_rate
+    entity: ip
+    window: 24h
+    min_attempts: 4
+    max_rate: 0.25
+    counts: [issuer_declined]
+    score: 60
+    reason_code: DECLINE_RATE_IP
+  - id: bin_blocklist
+    type: bin_blocklist
+    bins: ["990666"]
+    score: 100
+    reason_code: BIN_BLOCKED
+  - id: sequential_cards_device_1h
+    type: sequential_cards
+    entity: device
+    window: 1h
+    min_run: 3
+    score: 60
+    reason_code: SEQUENTIAL_CARDS
+  - id: sequential_cards_device_24h
+    type: sequential_cards
+    entity: device
+    window: 24h
+    min_run: 3
+    score: 60
+    reason_code: SEQUENTIAL_CARDS_24H
+  - id: sequential_cards_ip_24h
+    type: sequential_cards
+    entity: ip
+    window: 24h
+    min_run: 3
+    score: 60
+    reason_code: SEQUENTIAL_CARDS_IP
+
+  # ---------------- agentic commerce: human vs AI agent ----------------
+  # Undeclared automation: nobody fills a checkout in under 8 seconds. Verified AI agents are
+  # exempt (they declare themselves and are handled by agent_mandate below).
+  - id: automation_undeclared
+    type: automation
+    max_session_seconds: 8
+    score: 50
+    reason_code: AUTOMATION_UNDECLARED
+  # Declared AI agents: no or forged mandate, or above its per-payment limit -> decline.
+  # Within a verified mandate -> trust credit, so the agent is not sent to a 3DS challenge it
+  # cannot complete for a payment its user already authorised.
+  - id: agent_mandate
+    type: agent_mandate
+    unverified_score: 80
+    over_mandate_score: 80
+    trusted_score: -30
+    reason_code: AGENT

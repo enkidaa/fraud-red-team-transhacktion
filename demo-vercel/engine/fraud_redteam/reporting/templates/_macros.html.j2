@@ -1,0 +1,8 @@
+{# Inline SVG bar: value in [0, 1], series class s1 (blue) or s2 (orange). #}
+{% macro bar(value, series="s1", label="", width=120) -%}
+<svg class="bar" width="{{ width }}" height="10" viewBox="0 0 {{ width }} 10" role="img" aria-label="{{ label }}"><title>{{ label }}</title><rect class="track" width="{{ width }}" height="10" rx="5"/>{% if value is not none and value > 0 %}<rect class="{{ series }}" width="{{ [[value, 1]|min * width, 6]|max|round(1) }}" height="10" rx="5"/>{% endif %}</svg>
+{%- endmacro %}
+
+{% macro barcell(value, series="s1", label="") -%}
+<td class="barcell">{{ bar(value, series, label ~ ": " ~ (value|pct)) }}<span>{{ value|pct }}</span></td>
+{%- endmacro %}

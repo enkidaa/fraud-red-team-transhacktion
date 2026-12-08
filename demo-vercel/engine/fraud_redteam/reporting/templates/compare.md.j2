@@ -1,0 +1,40 @@
+# Fraud Red Team — before and after `{{ cmp.run_a }}` → `{{ cmp.run_b }}`
+
+**{{ headline }}**
+
+Before (A): `{{ cmp.run_a }}` ({{ a.run.scenario_id }}) · After (B): `{{ cmp.run_b }}` ({{ b.run.scenario_id }}) · {{ counts.closed }} closed, {{ counts.new }} new, {{ counts.persistent }} still open
+
+## Key numbers
+
+| Metric | Before (A) | After (B) | Delta (B − A) |
+|---|---:|---:|---:|
+| **Protection score (0-100)** | {{ a.metrics_overall.protection_score|num }} | {{ b.metrics_overall.protection_score|num }} | {{ cmp.metric_deltas.overall.protection_score|delta("protection_score") }} |
+| Good customers turned away | € {{ a.metrics_overall.legit_blocked_amount_minor|eur }} | € {{ b.metrics_overall.legit_blocked_amount_minor|eur }} | € {{ cmp.metric_deltas.overall.legit_blocked_amount_minor|delta("legit_blocked_amount_minor") }} |
+| Honest sales sent to 3DS | € {{ a.metrics_overall.legit_challenged_amount_minor|eur }} | € {{ b.metrics_overall.legit_challenged_amount_minor|eur }} | € {{ cmp.metric_deltas.overall.legit_challenged_amount_minor|delta("legit_challenged_amount_minor") }} |
+{% for name in ["detection_rate", "false_positive_rate", "legit_challenge_rate", "end_to_end_block_rate"] %}
+| {{ name|metric }} | {{ a.metrics_overall[name]|pct }} | {{ b.metrics_overall[name]|pct }} | {{ cmp.metric_deltas.overall[name]|delta(name) }} |
+{% endfor %}
+| Simulated loss | € {{ a.metrics_overall.simulated_loss_minor|eur }} | € {{ b.metrics_overall.simulated_loss_minor|eur }} | € {{ cmp.metric_deltas.overall.simulated_loss_minor|delta("simulated_loss_minor") }} |
+
+## Weak spots
+
+{% if cmp.findings %}
+| Status | Weak spot | Key |
+|---|---|---|
+{% for i in cmp.findings %}
+| {{ {"closed": "CLOSED", "new": "NEW", "persistent": "STILL OPEN"}[i.state] }} | {{ i.title }} | `{{ i.finding_key }}` |
+{% endfor %}
+{% else %}
+No weak spots in either run.
+{% endif %}
+
+## Changes by scenario (B − A)
+
+| Metric |{% for scope in cmp.metric_deltas %} {{ "Total" if scope == "overall" else scope }} |{% endfor %}
+
+|---|{% for scope in cmp.metric_deltas %}---:|{% endfor %}
+
+{% for name in metric_names %}
+| {{ name|metric }} |{% for scope, row in cmp.metric_deltas.items() %} {{ row[name]|delta(name) }} |{% endfor %}
+
+{% endfor %}

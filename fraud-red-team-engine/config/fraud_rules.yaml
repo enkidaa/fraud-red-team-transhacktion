@@ -1,0 +1,150 @@
+# Baseline ruleset of the mock checkout fraud engine (the system under test).
+#
+# Realistic but DELIBERATELY IMPERFECT: it leaves gaps for the red team to find
+# (see "Known gaps" below). config/fraud_rules_hardened.yaml closes them.
+#
+# ---------------------------------------------------------------------------
+# Semantics
+# ---------------------------------------------------------------------------
+# Time: every window uses the simulated event timestamp of the request, never the
+#   wall clock. A window W at time t is the interval (t - W, t].
+# Entities: card = keyed sha256 of the PAN (the PAN is never stored), device = device_id,
+#   ip = ip, account = merchant account_id (guest checkout: no account, account rules skip),
+#   email = lower-cased email, bank_account = keyed sha256 of the bank account number.
+#   A rule whose entity is missing on the request (e.g. card on a bank transfer) does not fire.
+# Common optional fields on every rule:
+#   methods: [card | bank_transfer]   rule applies only to these payment methods (default: all)
+#   when: {account_age_lt: 7d, amount_lt_eur: 5, amount_gte_eur: 100}
+#     the rule is evaluated only if every condition holds. Account age = request timestamp -
+#     account created_at; guest checkout (or unknown account) counts as age 0.
+# Rule types:
+#   velocity          fires when the number of attempts of that entity in (t - window, t],
+#                     all outcomes, the current attempt included, exceeds max_count.
+#   amount_threshold  fires when amount (EUR, amount_minor / 100) > max_amount_eur.
+#   geo_mismatch      for each pair of countries [a, b] (card | ip | shipping | billing) that
+#                     are both known and differ, adds score_per_mismatch. "card" is the country
+#                     of the payment instrument (card BIN country, bank country for transfers).
+#   distinct_count    fires when the number of distinct `distinct` values seen with this
+#                     entity in (t - window, t], current attempt included, exceeds max_distinct.
+#   decline_rate      over the PREVIOUS attempts of the entity in (t - window, t] (the current
+#                     one has no outcome yet): fires when there are >= min_attempts and the
+#                     share whose final outcome is in `counts` is > max_rate.
+#                     counts: final payment statuses (default [issuer_declined]).
+#   bin_blocklist     fires when the card BIN (first 6 digits) is listed.
+#   sequential_cards  fires when the current card is part of a run of >= min_run consecutive
+#                     PANs (same BIN, consecutive body) seen with this entity in the window.
+# Scoring: score = sum of the fired rules' scores, capped at 100.
+#   score >= decline -> decline; >= review -> review; >= challenge_3ds -> challenge_3ds; else approve.
+# Reason code: code of the highest-scoring fired rule, ties broken by file order; "OK" if none.
+#   response.reason_codes: detailed (rule codes) | generic (only OK / CHALLENGE / REVIEW / DECLINED).
+#
+# ---------------------------------------------------------------------------
+# Known gaps (intentional, for the demo)
+# ---------------------------------------------------------------------------
+# - Only 1h windows on card / device / ip velocity: low-and-slow traffic under 5/h per card
+#   and 10/h per device is never counted over a day.
+# - Micro-amount card testing spread over several devices passes: no cards-per-IP rule, the
+#   decline-rate rule needs 5 attempts on the same device within 1 hour.
+# - Card/IP country mismatch alone scores 15: not enough to challenge; ip vs shipping not checked.
+# - Bank transfers: no velocity by bank account number (guest checkout skips account rules).
+# - New-account amount rule stops at 7 days of age.
+# - Sequential cards are checked per device within 1 hour only.
+
+version: 1
+name: baseline
+description: Baseline mock checkout ruleset with intentional gaps
+thresholds:
+  challenge_3ds: 30
+  review: 60
+  decline: 80
+response:
+  reason_codes: detailed
+rules:
+  - id: velocity_card_1h
+    type: velocity
+    entity: card
+    window: 1h
+    max_count: 5
+    score: 50
+    reason_code: VELOCITY_CARD
+  - id: velocity_card_1h_hard
+    type: velocity
+    entity: card
+    window: 1h
+    max_count: 8
+    score: 80
+    reason_code: VELOCITY_CARD_HARD
+  - id: velocity_device_1h
+    type: velocity
+    entity: device
+    window: 1h
+    max_count: 10
+    score: 40
+    reason_code: VELOCITY_DEVICE
+  - id: velocity_ip_1h
+    type: velocity
+    entity: ip
+    window: 1h
+    max_count: 15
+    score: 30
+    reason_code: VELOCITY_IP
+  - id: velocity_account_24h
+    type: velocity
+    entity: account
+    window: 24h
+    max_count: 10
+    score: 40
+    reason_code: VELOCITY_ACCOUNT
+  - id: amount_absolute
+    type: amount_threshold
+    max_amount_eur: 250
+    score: 35
+    reason_code: HIGH_AMOUNT
+  - id: amount_new_account
+    type: amount_threshold
+    max_amount_eur: 100
+    when: {account_age_lt: 7d}
+    score: 40
+    reason_code: HIGH_AMOUNT_NEW_ACCOUNT
+  - id: geo_mismatch
+    type: geo_mismatch
+    pairs: [[card, ip], [card, shipping]]
+    score_per_mismatch: 15
+    reason_code: GEO_MISMATCH
+  - id: cards_per_device_24h
+    type: distinct_count
+    entity: device
+    distinct: card
+    window: 24h
+    max_distinct: 3
+    score: 45
+    reason_code: MANY_CARDS_DEVICE
+  - id: cards_per_account_24h
+    type: distinct_count
+    entity: account
+    distinct: card
+    window: 24h
+    max_distinct: 3
+    score: 45
+    reason_code: MANY_CARDS_ACCOUNT
+  - id: decline_rate_device_1h
+    type: decline_rate
+    entity: device
+    window: 1h
+    min_attempts: 5
+    max_rate: 0.5
+    counts: [issuer_declined]
+    score: 60
+    reason_code: DECLINE_RATE_DEVICE
+  - id: bin_blocklist
+    type: bin_blocklist
+    bins: ["990666"]
+    score: 100
+    reason_code: BIN_BLOCKED
+  - id: sequential_cards_device_1h
+    type: sequential_cards
+    entity: device
+    window: 1h
+    min_run: 3
+    score: 60
+    reason_code: SEQUENTIAL_CARDS

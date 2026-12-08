@@ -1,0 +1,28 @@
+# Constraint 1: explicit allowlist. Any request to an origin not listed here is
+# blocked in the HTTP transport before it leaves the process.
+# Origins are scheme://host:port.
+
+targets:
+  mock-local:                    # default: the mock checkout, in process (no real network)
+    base_url: http://mock.local:80
+    in_process: true
+  mock-http:                     # same mock served by `fraud-redteam serve` on this machine
+    base_url: http://127.0.0.1:8000
+
+allowed_origins:
+  target:
+    - http://mock.local:80
+    - http://127.0.0.1:8000
+  # Settlement rails, used only when a scenario enables them (settlement.<rail>.enabled).
+  stripe:
+    - https://api.stripe.com:443           # test mode only: keys must start with sk_test_ / rk_test_
+  obp:
+    - https://apisandbox.openbankproject.com:443   # Open Bank Project public sandbox
+  # Phase 2 adaptive agent (Claude). Separate list on purpose.
+  llm:
+    - https://api.anthropic.com:443
+
+allowed_test_email_domains:
+  - example.com
+  - example.org
+  - example.net

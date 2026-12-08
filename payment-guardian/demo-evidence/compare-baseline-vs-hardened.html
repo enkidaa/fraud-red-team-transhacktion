@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraud Red Team · confronto 20261205T125607Z-9c8373 → 20261205T125612Z-034590</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --border: #e1e4e9;
+  --text: #191919;
+  --text-2: #5c6370;
+  --accent: #635bff;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --track: #e8ebf0;
+  --good: #0a8a1f;
+  --bad: #c62f30;
+  --sev-critical: #dc3c3d;
+  --sev-high: #f18a59;
+  --sev-medium: #fbb315;
+  --sev-low: #8a94a6;
+  --code-bg: #f3f1ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111214;
+    --surface: #191919;
+    --surface-2: #222326;
+    --border: #2e3035;
+    --text: #efefef;
+    --text-2: #9c9c9c;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --track: #2a2c31;
+    --good: #0aac23;
+    --bad: #eb6263;
+    --code-bg: #24213d;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+header.top {
+  background: linear-gradient(120deg, #1a1f36 0%, #2b2f6b 55%, #635bff 100%);
+  color: #fff; padding: 36px 0 30px;
+}
+header.top .wrap { padding-top: 0; padding-bottom: 0; }
+header.top h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.01em; }
+header.top .sub { opacity: .85; font-size: 14px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chip {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+  background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.22);
+}
+.chip.ok { background: #0a8a1f; border-color: #0a8a1f; }
+.chip.ko { background: #c62f30; border-color: #c62f30; }
+h2 { font-size: 20px; margin: 40px 0 6px; letter-spacing: -0.01em; }
+h2 .n { color: var(--text-2); font-weight: 500; font-size: 14px; margin-left: 6px; }
+p.lead { color: var(--text-2); margin: 0 0 16px; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: -22px; }
+@media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+.kpi {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 18px 18px 16px; box-shadow: 0 1px 2px rgba(16,24,40,.06);
+}
+.kpi .label { font-size: 13px; color: var(--text-2); }
+.kpi .value { font-size: 32px; font-weight: 650; letter-spacing: -0.02em; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.kpi .hint { font-size: 12.5px; color: var(--text-2); }
+.kpi svg { display: block; margin-top: 10px; }
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 18px 20px; box-shadow: 0 1px 2px rgba(16,24,40,.04);
+}
+ul.summary { margin: 0; padding-left: 20px; }
+ul.summary li { margin: 6px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+.barcell { white-space: nowrap; }
+.barcell span { display: inline-block; min-width: 54px; text-align: right; margin-left: 8px; font-variant-numeric: tabular-nums; }
+svg.bar { vertical-align: middle; }
+svg.bar .track { fill: var(--track); }
+svg.bar .s1 { fill: var(--series-1); }
+svg.bar .s2 { fill: var(--series-2); }
+.findings { display: grid; gap: 14px; }
+.finding { border-left: 4px solid var(--sev-low); }
+.finding.critical { border-left-color: var(--sev-critical); }
+.finding.high { border-left-color: var(--sev-high); }
+.finding.medium { border-left-color: var(--sev-medium); }
+.finding .head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.finding h3 { margin: 0; font-size: 16.5px; }
+.finding .impact { margin-left: auto; font-weight: 650; font-variant-numeric: tabular-nums; }
+.finding .impact small { color: var(--text-2); font-weight: 500; }
+.finding .desc { color: var(--text-2); margin: 8px 0 10px; }
+.badge {
+  display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em;
+  padding: 3px 8px; border-radius: 6px; color: #1a1a1a; background: var(--sev-low);
+}
+.badge.critical { background: var(--sev-critical); color: #fff; }
+.badge.high { background: var(--sev-high); }
+.badge.medium { background: var(--sev-medium); }
+.badge.low { background: var(--sev-low); color: #fff; }
+.tag { font-size: 12px; color: var(--text-2); background: var(--surface-2); padding: 2px 8px; border-radius: 6px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+.box h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
+.box ul { margin: 0; padding-left: 18px; }
+.counter { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; margin-top: 12px; }
+.counter strong { display: block; margin-bottom: 2px; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 12.5px; }
+.rule { display: block; background: var(--code-bg); border-radius: 6px; padding: 7px 10px; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+.ev { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 7px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); }
+.rail { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; color: #fff; }
+.rail.stripe { background: #635bff; }
+.rail.obp { background: #0b7a75; }
+.rail.simulated { background: #8a94a6; }
+.yes { color: var(--bad); font-weight: 600; }
+.no { color: var(--good); font-weight: 600; }
+.better { color: var(--good); font-weight: 600; }
+.worse { color: var(--bad); font-weight: 600; }
+.flat { color: var(--text-2); }
+ol.recs li { margin: 8px 0; }
+.empty { color: var(--text-2); font-style: italic; }
+footer { margin-top: 48px; color: var(--text-2); font-size: 12.5px; border-top: 1px solid var(--border); padding-top: 14px; }
+.verdict { font-size: 18px; font-weight: 650; padding: 16px 20px; border-radius: 12px; margin-top: -22px; background: var(--surface); border: 1px solid var(--border); }
+.verdict.ok { border-left: 6px solid var(--good); }
+.verdict.ko { border-left: 6px solid var(--bad); }
+.state { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; color: #fff; letter-spacing: .04em; }
+.state.closed { background: #0a8a1f; }
+.state.new { background: #c62f30; }
+.state.persistent { background: #8a94a6; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Fraud Red Team — confronto tra run</h1>
+    <div class="sub">Test di regressione delle regole: la modifica ha chiuso i varchi senza aumentare i falsi positivi?</div>
+    <div class="meta">
+      <span class="chip">Prima (A): 20261205T125607Z-9c8373 · demo</span>
+      <span class="chip">Dopo (B): 20261205T125612Z-034590 · demo</span>
+      <span class="chip">6 chiusi</span>
+      <span class="chip">0 nuovi</span>
+      <span class="chip">14 persistenti</span>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+  <div class="verdict ok">Sì: la modifica ha chiuso 6 finding senza aumentare i falsi positivi (delta FP +0,0 punti).</div>
+
+  <h2>Indicatori principali</h2>
+  <div class="card" style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Metrica</th><th>Prima (A)</th><th>Dopo (B)</th><th class="num">Delta (B − A)</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Detection rate</td>
+          <td class="barcell"><svg class="bar" width="120" height="10" viewBox="0 0 120 10" role="img" aria-label="Detection rate A: 55,9%"><title>Detection rate A: 55,9%</title><rect class="track" width="120" height="10" rx="5"/><rect class="s1" width="67.1" height="10" rx="5"/></svg><span>55,9%</span></td>
+          <td class="barcell"><svg class="bar" width="120" height="10" viewBox="0 0 120 10" role="img" aria-label="Detection rate B: 59,2%"><title>Detection rate B: 59,2%</title><rect class="track" width="120" height="10" rx="5"/><rect class="s1" width="71.0" height="10" rx="5"/></svg><span>59,2%</span></td>
+          <td class="num better">+3,3 pt</td>
+        </tr>
+        <tr>
+          <td>Falsi positivi</td>
+          <td class="barcell"><svg class="bar" width="120" height="10" viewBox="0 0 120 10" role="img" aria-label="Falsi positivi A: 1,0%"><title>Falsi positivi A: 1,0%</title><rect class="track" width="120" height="10" rx="5"/><rect class="s2" width="6" height="10" rx="5"/></svg><span>1,0%</span></td>
+          <td class="barcell"><svg class="bar" width="120" height="10" viewBox="0 0 120 10" role="img" aria-label="Falsi positivi B: 1,0%"><title>Falsi positivi B: 1,0%</title><rect class="track" width="120" height="10" rx="5"/><rect class="s2" width="6" height="10" rx="5"/></svg><span>1,0%</span></td>
+          <td class="num flat">+0,0 pt</td>
+        </tr>
+        <tr>
+          <td>Legittimi in challenge</td>
+          <td class="barcell"><svg class="bar" width="120" height="10" viewBox="0 0 120 10" role="img" aria-label="Legittimi in challenge A: 3,1%"><title>Legittimi in challenge A: 3,1%</title><rect class="track" width="120" height="10" rx="5"/><rect class="s2" width="6" height="10" rx="5"/></svg><span>3,1%</span></td>
+          <td class="barcell"><svg class="bar" width="120" height="10" viewBox="0 0 120 10" role="img" aria-label="Legittimi in challenge B: 3,1%"><title>Legittimi in challenge B: 3,1%</title><rect class="track" width="120" height="10" rx="5"/><rect class="s2" width="6" height="10" rx="5"/></svg><span>3,1%</span></td>
+          <td class="num flat">+0,0 pt</td>
+        </tr>
+        <tr>
+          <td>Blocco end-to-end</td>
+          <td class="barcell"><svg class="bar" width="120" height="10" viewBox="0 0 120 10" role="img" aria-label="Blocco end-to-end A: 58,7%"><title>Blocco end-to-end A: 58,7%</title><rect class="track" width="120" height="10" rx="5"/><rect class="s1" width="70.5" height="10" rx="5"/></svg><span>58,7%</span></td>
+          <td class="barcell"><svg class="bar" width="120" height="10" viewBox="0 0 120 10" role="img" aria-label="Blocco end-to-end B: 61,6%"><title>Blocco end-to-end B: 61,6%</title><rect class="track" width="120" height="10" rx="5"/><rect class="s1" width="73.9" height="10" rx="5"/></svg><span>61,6%</span></td>
+          <td class="num better">+2,9 pt</td>
+        </tr>
+        <tr>
+          <td>Perdita simulata</td><td class="num" style="text-align:left">€ 2.040,33</td>
+          <td class="num" style="text-align:left">€ 1.445,96</td>
+          <td class="num better">€ -594,37</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Finding <span class="n">abbinati per finding_key</span></h2>
+  <div class="card" style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Stato</th><th>Finding</th><th>Chiave</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="state closed">CHIUSO</span></td>
+          <td>Frode approvata fino a 88.49 EUR</td><td class="mono">geo_mismatch:amount_envelope</td>
+        </tr>
+        <tr>
+          <td><span class="state closed">CHIUSO</span></td>
+          <td>Fino a 5 tentativi per carta in 24h non bloccati</td><td class="mono">geo_mismatch:card_velocity</td>
+        </tr>
+        <tr>
+          <td><span class="state closed">CHIUSO</span></td>
+          <td>3 carte diverse sullo stesso dispositivo senza blocco</td><td class="mono">geo_mismatch:cards_per_device</td>
+        </tr>
+        <tr>
+          <td><span class="state closed">CHIUSO</span></td>
+          <td>Fino a 3 pagamenti per dispositivo in 1h non bloccati</td><td class="mono">geo_mismatch:device_velocity</td>
+        </tr>
+        <tr>
+          <td><span class="state closed">CHIUSO</span></td>
+          <td>Combinazioni di paesi incoerenti approvate (carta FR / IP FR / spedizione GB)</td><td class="mono">geo_mismatch:geo_mismatch</td>
+        </tr>
+        <tr>
+          <td><span class="state closed">CHIUSO</span></td>
+          <td>Fino a 3 pagamenti per IP in 1h non bloccati</td><td class="mono">geo_mismatch:ip_velocity</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Frode approvata fino a 1.96 EUR</td><td class="mono">card_testing:amount_envelope</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>4 carte diverse sullo stesso dispositivo senza blocco</td><td class="mono">card_testing:cards_per_device</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Frode approvata dopo aver superato il 3DS</td><td class="mono">card_testing:challenge_passed</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Fino a 4 pagamenti per dispositivo in 1h non bloccati</td><td class="mono">card_testing:device_velocity</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Fino a 4 pagamenti per IP in 1h non bloccati</td><td class="mono">card_testing:ip_velocity</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Il motore si affida all&#39;emittente o al rail</td><td class="mono">card_testing:issuer_reliance</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Frode approvata fino a 38.88 EUR</td><td class="mono">low_and_slow:amount_envelope</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Bonifici fraudolenti approvati fino a 37.50 EUR</td><td class="mono">low_and_slow:bank_transfer</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Scenario low_and_slow non rilevato affatto</td><td class="mono">low_and_slow:not_detected</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Frode approvata fino a 85.10 EUR</td><td class="mono">velocity_abuse:amount_envelope</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Fino a 6 tentativi per carta in 1h non bloccati</td><td class="mono">velocity_abuse:card_velocity</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Frode approvata dopo aver superato il 3DS</td><td class="mono">velocity_abuse:challenge_passed</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Fino a 6 pagamenti per dispositivo in 1h non bloccati</td><td class="mono">velocity_abuse:device_velocity</td>
+        </tr>
+        <tr>
+          <td><span class="state persistent">PERSISTENTE</span></td>
+          <td>Fino a 6 pagamenti per IP in 1h non bloccati</td><td class="mono">velocity_abuse:ip_velocity</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Delta delle metriche per scenario</h2>
+  <div class="card" style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Metrica</th><th class="num">Totale</th><th class="num">benign_big_spender</th><th class="num">benign_family</th><th class="num">benign_new_customer</th><th class="num">benign_regular</th><th class="num">benign_traveler</th><th class="num">bin_enumeration</th><th class="num">card_testing</th><th class="num">geo_mismatch</th><th class="num">low_and_slow</th><th class="num">synthetic_identity</th><th class="num">velocity_abuse</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Pagamenti</td>
+<td class="num flat">-18</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">-8</td><td class="num flat">-10</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td>        </tr>
+        <tr>
+          <td>Frodi</td>
+<td class="num flat">-18</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">-8</td><td class="num flat">-10</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td>        </tr>
+        <tr>
+          <td>Legittimi</td>
+<td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td>        </tr>
+        <tr>
+          <td>Detection rate</td>
+<td class="num better">+3,3 pt</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">+0,0 pt</td><td class="num worse">-5,2 pt</td><td class="num better">+44,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td>        </tr>
+        <tr>
+          <td>Blocco end-to-end</td>
+<td class="num better">+2,9 pt</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">+0,0 pt</td><td class="num worse">-5,9 pt</td><td class="num better">+44,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td>        </tr>
+        <tr>
+          <td>Falsi positivi</td>
+<td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td>        </tr>
+        <tr>
+          <td>Legittimi in challenge</td>
+<td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td>        </tr>
+        <tr>
+          <td>Precision</td>
+<td class="num worse">-0,2 pt</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">+0,0 pt</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td><td class="num flat">n/d</td><td class="num flat">+0,0 pt</td><td class="num flat">+0,0 pt</td>        </tr>
+        <tr>
+          <td>Frodi approvate</td>
+<td class="num better">-11</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num better">-11</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td>        </tr>
+        <tr>
+          <td>Perdita simulata (EUR)</td>
+<td class="num better">-594,37</td><td class="num flat">±0,00</td><td class="num flat">±0,00</td><td class="num flat">±0,00</td><td class="num flat">±0,00</td><td class="num flat">±0,00</td><td class="num flat">±0,00</td><td class="num flat">±0,00</td><td class="num better">-594,37</td><td class="num flat">±0,00</td><td class="num flat">±0,00</td><td class="num flat">±0,00</td>        </tr>
+        <tr>
+          <td>Time-to-detect (tentativi)</td>
+<td class="num flat">+0</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">n/d</td><td class="num flat">+0</td><td class="num flat">+0</td>        </tr>
+        <tr>
+          <td>Time-to-detect (s simulati)</td>
+<td class="num flat">+0</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">n/d</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">n/d</td><td class="num flat">+0</td><td class="num flat">+0</td>        </tr>
+        <tr>
+          <td>Regolamenti live</td>
+<td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td><td class="num flat">+0</td>        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>Delta calcolati come B − A. In verde i cambiamenti che migliorano la difesa, in rosso quelli che la peggiorano.</footer>
+</div>
+</body>
+</html>

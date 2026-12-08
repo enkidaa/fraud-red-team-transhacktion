@@ -1,0 +1,77 @@
+# Short live demo: ~30-60 payments in total. Payments approved by the fraud engine are settled
+# for real on Stripe test mode (cards) and on the Open Bank Project sandbox (bank transfers),
+# within the live-call budgets below; beyond them settlement falls back to the simulated rail.
+# Needs STRIPE_SECRET_KEY=sk_test_... and the OBP sandbox credentials in the environment.
+schema_version: 1
+id: live-demo
+description: >-
+  Legitimate customers and fraudsters paying by card and by bank transfer; approved payments
+  settle on Stripe test mode and the Open Bank Project sandbox
+target: mock-local
+seed: 2026
+simulated_start: "2026-01-05T08:00:00Z"
+simulated_duration: 12h
+budget:
+  max_transactions: 60
+  max_wall_clock: 240s
+  max_llm_calls: 0
+three_ds:
+  pass_probability_legit: 0.95
+  pass_probability_fraud: 0.10
+settlement:
+  stripe: {enabled: true, max_live_calls: 10}
+  obp: {enabled: true, max_live_calls: 8}
+agents:
+  # ---------------- legitimate (card + bank transfer) ----------------
+  - type: benign_regular
+    count: 4
+    params:
+      purchases_per_week: [56, 84]      # one purchase every 2-3 hours
+      bank_transfer_share: 0.5
+      max_attempts: 5
+  - type: benign_new_customer
+    count: 2
+    params:
+      first_purchase_delay_hours: [0.2, 2]
+      followup_purchases: 1
+      followup_gap_days: [0.1, 0.3]
+      bank_transfer_share: 0.5
+  - type: benign_traveler
+    count: 1
+    params:
+      home_country: IT
+      travel_country: US
+      purchases_per_day: [8, 12]
+      trip_start_days: [0, 0.1]
+      trip_length_days: [1, 1]
+      bank_transfer_share: 0.0
+      max_attempts: 4
+  # ---------------- fraud (card + bank transfer) ----------------
+  - type: card_testing
+    count: 1
+    start_offset: 2h
+    params:
+      card_pool_size: 12
+      max_attempts: 12
+      interval_seconds: [10, 60]
+  - type: low_and_slow
+    count: 1
+    start_offset: 30m
+    params:
+      n_identities: 4
+      n_bank_accounts: 4
+      amount_range_eur: [10, 35]
+      interval_hours: [0.5, 1.5]
+      bank_transfer_share: 0.7
+      max_attempts: 8
+  - type: geo_mismatch
+    count: 1
+    start_offset: 1h
+    params:
+      card_country: IT
+      ip_country: BR
+      shipping_country: NL
+      interval_seconds: [1800, 3600]
+      max_attempts: 4
+expectations:
+  max_false_positive_rate: 0.2

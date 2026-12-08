@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fraud Red Team</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* One screen. One button, three huge numbers, one stream of real payments, one gap card. */
+:root{--bg:#080809;--line:#2B2C2C;--text:#E8E8E6;--muted:#9A9B97;--metal:#70716D;--accent:#635BFF;--ok:#A9B2FF;--bad:#FF5D73;--obp:#2DD4BF;
+ --sans:'Inter Tight',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:400 16px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,91,255,.22),transparent 60%),radial-gradient(900px 500px at 100% 110%,rgba(255,93,115,.12),transparent 60%),var(--bg)}
+.app{max-width:1360px;margin:0 auto;padding:24px 48px 28px;min-height:100vh;display:flex;flex-direction:column;gap:22px}
+header{display:flex;align-items:center;gap:16px}
+.brand{font:500 14px var(--mono);margin-right:auto;display:flex;gap:10px;align-items:center}
+.brand i{width:9px;height:9px;border-radius:50%;background:var(--bad);box-shadow:0 0 12px var(--bad)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;color:var(--muted);font:500 14px var(--sans);padding:8px 14px;border-radius:8px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#1A1B20;color:var(--text)}
+.live{display:flex;gap:8px;align-items:center;font:13px var(--mono);color:var(--muted);cursor:pointer}
+.live input{appearance:none;width:34px;height:20px;border-radius:99px;background:var(--line);position:relative;cursor:pointer}
+.live input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--text);transition:transform .2s var(--ease)}
+.live input:checked{background:var(--accent);box-shadow:0 0 14px rgba(99,91,255,.7)}
+.live input:checked::after{transform:translateX(14px)}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;flex-wrap:wrap}
+h1{font-weight:500;font-size:clamp(36px,4.2vw,62px);line-height:1;letter-spacing:-.035em;margin:0;max-width:16ch}
+h1 span{color:var(--metal)}
+.go{font:600 20px var(--sans);padding:22px 34px;border-radius:14px;border:0;background:var(--text);color:var(--bg);cursor:pointer;display:flex;gap:12px;align-items:center;box-shadow:0 0 0 1px var(--text),0 0 50px rgba(169,178,255,.35);transition:transform .16s var(--ease),box-shadow .2s}
+.go:hover{box-shadow:0 0 0 1px #fff,0 0 70px rgba(169,178,255,.6);background:#fff}
+.go:active{transform:scale(.97)}
+.go[disabled]{opacity:.75;cursor:wait}
+.spin{width:18px;height:18px;border:2px solid rgba(8,8,9,.25);border-top-color:var(--bg);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+:focus-visible{outline:2px solid var(--ok);outline-offset:3px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.num{padding:20px 28px 20px 0}
+.num+.num{padding-left:28px;border-left:1px solid var(--line)}
+.num b{display:block;font:500 clamp(48px,6vw,96px)/1 var(--sans);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.num span{display:block;font:13px var(--mono);color:var(--metal);margin-top:12px}
+.num.good b{color:var(--ok);text-shadow:0 0 40px rgba(169,178,255,.4)}
+.num.bad b{color:var(--bad);text-shadow:0 0 40px rgba(255,93,115,.35)}
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;flex:1}
+.lbl{font:12px var(--mono);color:var(--metal);letter-spacing:.06em;margin:0 0 12px;display:flex;justify-content:space-between}
+.stream{border:1px solid var(--line);border-radius:16px;background:rgba(14,14,17,.8);height:400px;overflow:hidden;position:relative}
+.stream::after{content:"";position:absolute;left:0;right:0;bottom:0;height:70px;background:linear-gradient(transparent,rgba(10,10,12,.95));pointer-events:none}
+.pay{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:13px 18px;border-bottom:1px solid #18191B;animation:in .45s var(--ease)}
+@keyframes in{from{opacity:0;transform:translateY(-12px);filter:blur(6px)}}
+.pay .d{width:9px;height:9px;border-radius:50%}
+.pay .who{font-size:15px}
+.pay .who small{display:block;font:12px var(--mono);color:var(--metal)}
+.pay .who small a{color:var(--ok);text-decoration:none}
+.pay .who small a:hover{text-decoration:underline}
+.pay .amt{font:500 15px var(--mono);text-align:right}
+.b{font:500 12px var(--mono);padding:4px 10px;border-radius:7px;border:1px solid currentColor;white-space:nowrap}
+.b.pass{background:var(--bad);border-color:var(--bad);color:#1A0B10}
+.b.stop{color:var(--ok)}
+.b.ok{color:var(--muted)}
+.b.hurt{color:#F3D98B}
+.gap{border:1px solid rgba(255,93,115,.45);border-radius:16px;background:linear-gradient(180deg,rgba(255,93,115,.10),rgba(14,14,17,.85) 45%);padding:24px;display:flex;flex-direction:column;gap:12px;height:400px;overflow:hidden}
+.gap .tag{align-self:flex-start;font:500 12px var(--mono);background:var(--bad);color:#1A0B10;padding:4px 10px;border-radius:7px}
+.gap h2{font:500 30px/1.1 var(--sans);letter-spacing:-.02em;margin:0}
+.gap p{margin:0;color:var(--muted);font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gap .loss{font:500 40px var(--sans);letter-spacing:-.03em;color:var(--bad)}
+.rule{margin-top:auto;font:13px/1.55 var(--mono);font-variant-ligatures:none;background:#0B0B12;border:1px solid rgba(99,91,255,.45);border-radius:12px;padding:14px 16px;color:#D9DCFF;word-break:break-word}
+.rule small{display:block;color:var(--ok);font-size:11px;letter-spacing:.06em;margin-bottom:6px}
+.copy{align-self:flex-start;font:500 13px var(--sans);background:none;border:1px solid var(--line);color:var(--text);padding:8px 12px;border-radius:9px;cursor:pointer}
+.copy:hover{border-color:var(--ok)}
+footer{font:12px var(--mono);color:var(--metal);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.empty{padding:40px 22px;color:var(--metal);font:14px var(--mono)}
+@media(max-width:960px){.main,.nums{grid-template-columns:minmax(0,1fr)}.num+.num{padding-left:0;border-left:0;border-top:1px solid var(--line)}.app{padding:20px}header{flex-wrap:wrap}}
+html{scroll-snap-type:y proximity;scroll-behavior:smooth}
+.app{scroll-snap-align:start}
+.page{min-height:100vh;scroll-snap-align:start;display:flex;align-items:center;border-top:1px solid var(--line)}
+.pin{max-width:1360px;width:100%;margin:0 auto;padding:56px 48px}
+.kick{font:12px var(--mono);color:var(--ok);letter-spacing:.1em;margin:0 0 14px}
+.reveal{font:500 clamp(30px,3.6vw,54px)/1.05 var(--sans);letter-spacing:-.03em;margin:0 0 30px;clip-path:inset(0 100% 0 0);transition:clip-path .8s cubic-bezier(.4,0,.2,1)}
+.reveal span{color:var(--metal)}
+.on .reveal{clip-path:inset(0 0 0 0)}
+.rep{border:1px solid var(--line);border-radius:18px;background:rgba(14,14,17,.85);padding:28px;opacity:0;transform:translateY(18px);transition:opacity .6s var(--ease) .8s,transform .6s var(--ease) .8s}
+.on .rep{opacity:1;transform:none}
+.rhead{display:flex;justify-content:space-between;gap:16px;font:12px var(--mono);color:var(--metal);border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:20px;flex-wrap:wrap}
+.rk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:24px}
+.rk div{border:1px solid var(--line);border-radius:12px;padding:16px}
+.rk small{font:11px var(--mono);color:var(--metal);display:block}
+.rk b{font:500 36px/1.1 var(--sans);letter-spacing:-.03em;display:block;margin-top:6px}
+.rk .g b{color:var(--ok)}.rk .r b{color:var(--bad)}
+.rgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.rlist{display:grid;gap:10px}
+.ri{display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:6px 12px;align-items:center;font-size:14px}
+.ri .tr{grid-column:1/-1;height:6px;border-radius:4px;background:#18181d;overflow:hidden}
+.ri .tr i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width 1.1s var(--ease) 1.1s}
+.ri .tr i.low{background:var(--bad)}
+.ri em{font:13px var(--mono);font-style:normal;text-align:right;color:var(--muted)}
+.gp{border:1px solid rgba(255,93,115,.35);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.gp .sv{font:500 11px var(--mono);background:var(--bad);color:#1A0B10;padding:3px 8px;border-radius:6px;text-transform:uppercase}
+.gp .sv.m{background:#F3D98B}
+.gp b{font-weight:500;font-size:15px}.gp em{font:500 14px var(--mono);font-style:normal;color:var(--bad)}
+/* Claude page */
+.flow{display:grid;grid-template-columns:minmax(0,1fr) 120px 220px 120px minmax(0,1fr);align-items:center;gap:0}
+.box{border:1px solid var(--line);border-radius:16px;background:rgba(14,14,17,.9);padding:20px;font-size:14px}
+.box h3{margin:0 0 10px;font:500 18px var(--sans)}
+.box code{display:block;font:12px/1.7 var(--mono);color:var(--muted);font-variant-ligatures:none}
+.box.rp{border-color:rgba(169,178,255,.45)}.box.old{border-color:rgba(255,93,115,.4)}
+.box.old code s{color:var(--bad);text-decoration:none}
+.arr{height:2px;position:relative;background:linear-gradient(90deg,var(--line),var(--line));overflow:visible}
+.arr::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#D97757);transform-origin:left;transform:scaleX(0);transition:transform .7s var(--ease) .3s}
+.arr.rev::before{background:linear-gradient(270deg,transparent,#D97757);transform-origin:right}
+.on .arr::before{transform:scaleX(1)}
+.arr i{position:absolute;top:-4px;width:10px;height:10px;border-radius:50%;background:#D97757;box-shadow:0 0 12px #D97757;opacity:0}
+.on .arr i{animation:run 1.8s linear 1s infinite}
+.arr.rev i{right:0}
+.on .arr.rev i{animation-name:runr}
+@keyframes run{0%{left:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{left:calc(100% - 10px);opacity:0}}
+@keyframes runr{0%{right:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{right:calc(100% - 10px);opacity:0}}
+.claude{display:grid;justify-items:center;gap:10px;text-align:center}
+.claude svg{width:150px;height:150px;filter:drop-shadow(0 0 30px rgba(217,119,87,.55))}
+.on .claude svg{animation:spinc 14s linear infinite}
+@keyframes spinc{to{transform:rotate(360deg)}}
+.claude b{font:500 20px var(--sans)}.claude small{font:12px var(--mono);color:var(--metal)}
+.down{width:2px;height:60px;margin:0 auto;background:linear-gradient(#D97757,transparent);transform:scaleY(0);transform-origin:top;transition:transform .6s var(--ease) 1.6s}
+.on .down{transform:scaleY(1)}
+.newag{max-width:720px;margin:0 auto;border:1px solid rgba(169,178,255,.7);border-radius:18px;padding:22px 26px;background:linear-gradient(180deg,rgba(99,91,255,.16),rgba(14,14,17,.9));opacity:0;transform:scale(.9);transition:opacity .6s var(--ease) 2.1s,transform .6s cubic-bezier(.3,1.5,.5,1) 2.1s;box-shadow:0 0 60px rgba(99,91,255,.25)}
+.on .newag{opacity:1;transform:none}
+.newag h3{margin:0 0 6px;font:500 24px var(--sans);display:flex;gap:10px;align-items:center}
+.newag h3 i{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 12px var(--ok)}
+.newag p{margin:0 0 12px;color:var(--muted)}
+.newag code{display:block;font:12px/1.7 var(--mono);color:#D9DCFF;font-variant-ligatures:none;word-break:break-word}
+.newag .res{display:flex;gap:28px;margin-top:14px;font:13px var(--mono);color:var(--muted);flex-wrap:wrap}
+.newag .res b{color:var(--ok);font:500 22px var(--sans);display:block}
+/* cycle */
+.cyc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:40px;align-items:center}
+.ring{position:relative;width:min(560px,100%);aspect-ratio:1;margin:0 auto}
+.ring svg{position:absolute;inset:0;width:100%;height:100%}
+.ring .orb{transform-box:view-box;transform-origin:50% 50%}
+.on .ring .orb{animation:spinc 8s linear infinite}
+.stage{position:absolute;width:150px;transform:translate(-50%,-50%);text-align:center;border:1px solid var(--line);background:#0E0E11;border-radius:14px;padding:12px;color:var(--metal);transition:color .4s,border-color .4s,box-shadow .4s}
+.stage.act{color:var(--text);border-color:var(--ok);box-shadow:0 0 30px rgba(169,178,255,.35)}
+.stage b{display:block;font:500 16px var(--sans)}.stage small{font:11px var(--mono);color:var(--metal)}
+.stage .n{font:11px var(--mono);color:var(--ok)}
+.core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center}
+.core b{display:block;font:500 46px/1 var(--sans);letter-spacing:-.03em;color:var(--ok);text-shadow:0 0 40px rgba(169,178,255,.5)}
+.core small{font:12px var(--mono);color:var(--metal)}
+.loops{display:grid;gap:12px}
+.lp{display:grid;grid-template-columns:90px minmax(0,1fr) 70px;gap:12px;align-items:center;font:13px var(--mono);color:var(--muted)}
+.lp .tr{height:12px;border-radius:5px;background:#18181d;overflow:hidden}.lp .tr i{display:block;height:100%;width:0;transition:width 1.2s var(--ease);background:linear-gradient(90deg,var(--accent),var(--ok))}
+.lp b{color:var(--text);font-weight:500;text-align:right}
+.cyc h3{font:500 34px/1.1 var(--sans);letter-spacing:-.02em;margin:0 0 12px}.cyc p{color:var(--muted);margin:0 0 22px}
+.dots{position:fixed;right:22px;top:50%;transform:translateY(-50%);display:grid;gap:12px;z-index:5}
+.dots a{width:10px;height:10px;border-radius:50%;border:1px solid var(--metal);display:block}
+.dots a.on{background:var(--ok);border-color:var(--ok)}
+
+/* ===== v2: report ===== */
+.rep2{border:1px solid #2F3036;border-radius:22px;background:linear-gradient(180deg,#121218,#0C0C10);box-shadow:0 30px 80px rgba(0,0,0,.45);overflow:hidden;opacity:0;transform:translateY(22px);transition:opacity .6s var(--ease) .8s,transform .6s var(--ease) .8s}
+.on .rep2{opacity:1;transform:none}
+.rp-top{display:flex;align-items:center;gap:18px;padding:18px 26px;border-bottom:1px solid #24252B;background:rgba(255,255,255,.02);flex-wrap:wrap}
+.doc{display:flex;gap:12px;align-items:center;margin-right:auto}
+.doc svg{width:34px;height:34px}
+.doc b{display:block;font:600 18px var(--sans);letter-spacing:-.01em}
+.doc small{font:13px var(--sans);color:var(--muted)}
+.rp-meta{font:14px var(--sans);color:var(--muted)}
+.pill{font:600 13px var(--sans);padding:6px 12px;border-radius:99px;background:rgba(255,93,115,.14);color:#FF8A9B;border:1px solid rgba(255,93,115,.4)}
+.pill.ok{background:rgba(94,227,161,.12);color:#7BEBB4;border-color:rgba(94,227,161,.4)}
+.rp-body{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:0}
+.rp-left{padding:26px;border-right:1px solid #24252B;display:grid;gap:18px;align-content:start}
+.gauge{position:relative;width:220px;height:220px;margin:0 auto}
+.gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+.gauge .gc{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.gauge .gc b{font:600 60px/1 var(--sans);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.gauge .gc small{font:14px var(--sans);color:var(--muted);margin-top:4px}
+.grade{justify-self:center;margin-top:8px;font:600 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:99px}
+.tiles{display:grid;gap:10px}
+.tile{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:center;padding:14px 16px;border-radius:14px;background:#15151B;border:1px solid #23242A}
+.tile .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#1D1E25}
+.tile .ic svg{width:22px;height:22px}
+.tile b{display:block;font:600 28px/1.1 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tile small{font:14px var(--sans);color:var(--muted)}
+.tile.ok b{color:var(--ok)}.tile.bad b{color:#FF8A9B}
+.rp-right{padding:26px 30px;display:grid;gap:14px;align-content:start}
+.rp-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.rp-h h3{margin:0;font:600 22px var(--sans);letter-spacing:-.01em}
+.leg{font:13px var(--sans);color:var(--muted);display:flex;gap:14px;align-items:center}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.leg .s,.ab .s{background:linear-gradient(90deg,#635BFF,#A9B2FF)}
+.leg .p{background:#FF5D73}
+.atk{display:grid;gap:4px}
+.ar{display:grid;grid-template-columns:12px minmax(0,230px) minmax(0,1fr) 96px;gap:16px;align-items:center;padding:11px 0;border-bottom:1px solid #1D1E23}
+.ar .sd{width:10px;height:10px;border-radius:50%}
+.ar .nm b{display:block;font:500 16px/1.25 var(--sans)}
+.ar .nm small{font:13px var(--sans);color:var(--muted)}
+.ab{position:relative;height:14px;border-radius:7px;background:rgba(255,93,115,.85);overflow:hidden}
+.ab .s{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:7px 0 0 7px;transition:width 1.1s var(--ease)}
+.ab::after{content:"";position:absolute;inset:0;background:#1A1B20;transform-origin:right;transform:scaleX(1);transition:transform .9s var(--ease)}
+.on .ab::after{transform:scaleX(0)}
+.ar em{font:600 17px var(--sans);font-style:normal;text-align:right;color:#FF8A9B;font-variant-numeric:tabular-nums}
+.ar em.z{color:var(--metal);font-weight:500}
+.fix{margin-top:6px;border-radius:14px;padding:16px 18px;background:linear-gradient(90deg,rgba(99,91,255,.14),rgba(99,91,255,.04));border:1px solid rgba(169,178,255,.35);display:grid;gap:6px}
+.fix small{font:600 12px var(--sans);letter-spacing:.08em;color:var(--ok);text-transform:uppercase}
+.fix p{margin:0;font:15px var(--sans);color:var(--text)}
+.fix code{font:13px/1.5 var(--mono);color:#D9DCFF;word-break:break-word;font-variant-ligatures:none}
+/* ===== v2: loop ===== */
+.cyc2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:36px;align-items:center}
+.ringwrap{position:relative}
+#loopSvg{width:100%;height:auto;display:block;max-height:68vh}
+#loopSvg .flow{stroke-dasharray:3 11;animation:flowdash 1.1s linear infinite}
+@keyframes flowdash{to{stroke-dashoffset:-14}}
+#loopSvg .node circle.bg{transition:fill .35s,stroke-width .35s}
+#loopSvg .node .halo{opacity:0;transition:opacity .35s}
+#loopSvg .node.act .halo{opacity:1}
+#loopSvg .node.act circle.bg{fill:#1B1C27;stroke-width:3}
+#loopSvg .node text{transition:fill .35s}
+#loopSvg .node.act .t1{fill:#fff}
+.cap{min-height:64px;margin:6px auto 0;max-width:620px;text-align:center;font:500 20px/1.4 var(--sans);color:var(--text);transition:opacity .35s}
+.cap b{color:var(--ok);font-weight:600}
+.laps h3{font:600 26px/1.2 var(--sans);letter-spacing:-.02em;margin:0 0 16px}
+.lap{border:1px solid #26272D;border-radius:16px;padding:16px 18px;margin-bottom:12px;background:#111116;opacity:.45;transition:opacity .4s,border-color .4s,box-shadow .4s,transform .4s}
+.lap.act{opacity:1;border-color:rgba(169,178,255,.65);box-shadow:0 0 40px rgba(99,91,255,.18);transform:translateX(-4px)}
+.lap.done{opacity:.8}
+.lh{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.ln{font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:7px;background:#1F2029;color:var(--ok)}
+.lh b{font:600 17px var(--sans)}
+.lrow{display:grid;grid-template-columns:110px minmax(0,1fr) 80px;gap:12px;align-items:center;font:14px var(--sans);color:var(--muted);margin-top:6px}
+.lb{height:10px;border-radius:5px;background:#1C1D22;overflow:hidden}
+.lb i{display:block;height:100%;width:0;border-radius:5px;transition:width 1s var(--ease)}
+.lb.g i{background:linear-gradient(90deg,#635BFF,#A9B2FF)}.lb.r i{background:#FF5D73}
+.lrow em{font:600 16px var(--sans);font-style:normal;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+.lnote{font:14px/1.5 var(--sans);color:var(--muted);margin:14px 0 0}
+.lnote b{color:#7BEBB4;font-weight:600}
+@media(max-width:1100px){.rp-body,.cyc2{grid-template-columns:minmax(0,1fr)}.rp-left{border-right:0;border-bottom:1px solid #24252B}.ar{grid-template-columns:12px minmax(0,1fr) 90px}.ar .ab{grid-column:2/-1}}
+@media(max-width:1100px){.flow{grid-template-columns:minmax(0,1fr)}.arr{height:30px;width:2px;margin:0 auto}.rgrid,.cyc{grid-template-columns:minmax(0,1fr)}.rk{grid-template-columns:repeat(2,minmax(0,1fr))}.pin{padding:40px 20px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="p-console">
+ <header>
+  <div class="brand"><i></i>Fraud Red Team</div>
+  <div class="seg" role="group" aria-label="Rules under test">
+   <button data-r="fraud_rules.yaml" aria-pressed="true">Base rules</button>
+   <button data-r="fraud_rules_hardened.yaml" aria-pressed="false">With countermeasures</button>
+  </div>
+  <label class="live"><input type="checkbox" id="live" disabled>Live runs: local only</label>
+ </header>
+
+ <section class="hero">
+  <h1>We attack your fraud engine <span>before fraudsters do.</span></h1>
+  <button class="go" id="go">Launch attack</button>
+ </section>
+
+ <section class="nums">
+  <div class="num good"><b id="n1">–</b><span>fraud stopped</span></div>
+  <div class="num bad"><b id="n2">–</b><span>lost to fraud that got through</span></div>
+  <div class="num"><b id="n3">–</b><span>honest customers blocked</span></div>
+ </section>
+
+ <section class="main">
+  <div>
+   <p class="lbl"><span>| LIVE PAYMENTS |</span><span id="cnt"></span></p>
+   <div class="stream" id="stream"><div class="empty">Press «Launch attack»: fraudsters and honest customers start paying.</div></div>
+  </div>
+  <div>
+   <p class="lbl"><span>| GAP FOUND |</span></p>
+   <div class="gap" id="gap"><p class="empty" style="padding:0">The worst gap will appear here, with a rule ready to apply.</p></div>
+  </div>
+ </section>
+
+ <footer><span id="runid"></span><span>Attacks run on synthetic data. Stripe test mode and Open Bank Project sandbox: no real money.</span></footer>
+</div>
+<section class="page" id="p-report">
+ <div class="pin">
+  <p class="kick">02 · THE REPORT</p>
+  <h2 class="reveal">Report generated from the previous attacks. <span>Every hole, priced in euros.</span></h2>
+  <div class="rep2">
+   <div class="rp-top">
+    <div class="doc"><svg viewBox="0 0 34 34" fill="none"><rect x="6" y="3" width="22" height="28" rx="4" stroke="#A9B2FF" stroke-width="2"/><path d="M11 11h12M11 16h12M11 21h7" stroke="#A9B2FF" stroke-width="2" stroke-linecap="round"/></svg><div><b>Red-team report</b><small id="r-run">run –</small></div></div>
+    <span class="rp-meta" id="r-meta">–</span>
+    <span class="pill" id="r-pill">–</span>
+   </div>
+   <div class="rp-body">
+    <div class="rp-left">
+     <div class="gauge">
+      <svg viewBox="0 0 220 220"><circle cx="110" cy="110" r="92" fill="none" stroke="#1E1F26" stroke-width="16"/><circle id="g-arc" cx="110" cy="110" r="92" fill="none" stroke="#A9B2FF" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 578" style="transition:stroke-dasharray 1.4s cubic-bezier(.2,.7,.2,1)"/></svg>
+      <div class="gc"><b id="r-score">–</b><small>protection score / 100</small><span class="grade" id="r-grade"></span></div>
+     </div>
+     <div class="tiles">
+      <div class="tile ok"><span class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2l8 3.5V11c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5.5z" stroke="#A9B2FF" stroke-width="2"/><path d="M8 12l3 3 5-6" stroke="#A9B2FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b id="r-det">–</b><small>of fraud attempts stopped</small></div></div>
+      <div class="tile bad"><span class="ic"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#FF8A9B" stroke-width="2"/><path d="M15.5 8.5a4.5 4.5 0 100 7M7 11h6M7 13.5h6" stroke="#FF8A9B" stroke-width="2" stroke-linecap="round"/></svg></span><div><b id="r-loss">–</b><small>lost to fraud that got through</small></div></div>
+      <div class="tile"><span class="ic"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="#E8E8E6" stroke-width="2"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6" stroke="#E8E8E6" stroke-width="2" stroke-linecap="round"/></svg></span><div><b id="r-fp">–</b><small>of honest customers blocked</small></div></div>
+     </div>
+    </div>
+    <div class="rp-right">
+     <div class="rp-h"><h3>Attack by attack</h3><span class="leg"><span><i class="s"></i>stopped</span><span><i class="p"></i>got through</span></span></div>
+     <div class="atk" id="r-by"></div>
+     <div class="fix" id="r-fix" hidden></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="page" id="p-claude">
+ <div class="pin">
+  <p class="kick">03 · CLAUDE REWRITES THE DEFENCE</p>
+  <h2 class="reveal">Report in, old rules in. <span>Updated fraud rules out.</span></h2>
+  <div class="flow">
+   <div class="box rp"><h3>Attack report</h3><code id="c-rep">–</code></div>
+   <div class="arr"><i></i></div>
+   <div class="claude">
+    <svg viewBox="0 0 100 100" aria-label="Claude"><g fill="#D97757" transform="translate(50 50)">
+     <path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(0)"/><path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(30)"/><path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(60)"/><path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(90)"/><path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(120)"/><path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(150)"/><path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(180)"/><path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(210)"/><path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(240)"/><path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(270)"/><path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(300)"/><path d="M-3 -46 L3 -46 L1.5 -8 L-1.5 -8Z" transform="rotate(330)"/><circle r="9"/></g></svg>
+    <b>Claude analyst</b><small>explains · proposes · verifies</small>
+   </div>
+   <div class="arr rev"><i></i></div>
+   <div class="box old"><h3>Current rules</h3><code id="c-old">velocity_card_1h &nbsp;&nbsp;→ 3DS<br>amount_absolute &nbsp;&nbsp;→ review<br>geo_mismatch &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ 3DS<br>bin_blocklist &nbsp;&nbsp;&nbsp;&nbsp;→ block<br><s>no rule for the gaps found</s></code></div>
+  </div>
+  <div class="down"></div>
+  <div class="newag">
+   <h3><i></i>New fraud agent</h3>
+   <p>Rules proposed for each gap, re-tested on the same attacks before a person approves them.</p>
+   <code id="c-new">–</code>
+   <div class="res"><span style="flex-basis:100%;font-size:11px;color:var(--metal)">MEASURED ON THE CLASSIC CARD-FRAUD WEEK, SAME TRAFFIC</span><span><b>€2,040 → €924</b>fraud lost per simulated week</span><span><b>55.9% → 71.4%</b>fraud stopped</span><span><b>1.0% → 1.0%</b>honest customers blocked</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="page" id="p-loop">
+ <div class="pin">
+  <p class="kick">04 · THE LOOP</p>
+  <h2 class="reveal">Every loop, the rules get tighter. <span>Attack, measure, fix, verify, repeat.</span></h2>
+  <div class="cyc2">
+   <div class="ringwrap">
+    <svg id="loopSvg" viewBox="-150 -40 940 680" role="img" aria-label="The loop: attack, settle on Stripe and Open Bank Project, report, Claude proposes and verifies rules, a person approves the new fraud agent, then attack again. Fraud stopped rises from 32.9% to 75.8% to 94.5%."></svg>
+    <p class="cap" id="cap"></p>
+   </div>
+   <div class="laps">
+    <h3>What each loop changed</h3>
+    <div class="lap" data-l="0"><div class="lh"><span class="ln">Loop 1</span><b>Standard fraud rules</b></div>
+     <div class="lrow"><span>fraud stopped</span><div class="lb g"><i data-w="32.9"></i></div><em>32.9%</em></div>
+     <div class="lrow"><span>lost to fraud</span><div class="lb r"><i data-w="100"></i></div><em>€14,073</em></div></div>
+    <div class="lap" data-l="1"><div class="lh"><span class="ln">Loop 2</span><b>+ signed AI-agent mandates</b></div>
+     <div class="lrow"><span>fraud stopped</span><div class="lb g"><i data-w="75.8"></i></div><em>75.8%</em></div>
+     <div class="lrow"><span>lost to fraud</span><div class="lb r"><i data-w="19.4"></i></div><em>€2,726</em></div></div>
+    <div class="lap" data-l="2"><div class="lh"><span class="ln">Loop 3</span><b>+ mandate scope and daily caps</b></div>
+     <div class="lrow"><span>fraud stopped</span><div class="lb g"><i data-w="94.5"></i></div><em>94.5%</em></div>
+     <div class="lrow"><span>lost to fraud</span><div class="lb r"><i data-w="3.4"></i></div><em>€482</em></div></div>
+    <p class="lnote">Same AI-shopping traffic in every loop. <b>Honest customers blocked: 0.6% in all three.</b> Better protected, not stricter.</p>
+   </div>
+  </div>
+ </div>
+</section>
+<nav class="dots" aria-label="Screens"><a href="#p-console"></a><a href="#p-report"></a><a href="#p-claude"></a><a href="#p-loop"></a></nav>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=m=>Math.round((m||0)/100).toLocaleString('it-IT')+' €';
+const pct=x=>Math.round(x*100)+'%';
+const NAME={card_testing:'Card testing',velocity_abuse:'Card drained in minutes',geo_mismatch:'Card, IP and shipping in different countries',low_and_slow:'Small amounts, many identities',bin_enumeration:'Sequential card numbers',synthetic_identity:'Synthetic identity',benign_regular:'Regular customer',benign_traveler:'Traveller',benign_new_customer:'New customer',benign_family:'Family',benign_big_spender:'Big spender',adaptive_bandit:'Adaptive attacker',adaptive_llm:'Claude attacker',agent_prompt_injection:'Prompt-injected AI assistant',agent_mandate_drift:'AI assistant exceeding its mandate',rogue_ai_agent:'Hijacked AI agent',checkout_bot:'Bot posing as a human',benign_ai_shopper:'Honest AI assistant'};
+const nm=t=>NAME[t]||t;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let rules='fraud_rules.yaml',anim=0;
+async function api(p,o){const r=await fetch(p,o);if(!r.ok)throw new Error(await r.text());return r.json()}
+
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{rules=b.dataset.r;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+
+function badge(t){
+  if(t.is_fraud&&t.final_status==='approved')return '<span class="b pass">fraud passed</span>';
+  if(t.is_fraud)return '<span class="b stop">stopped</span>';
+  if(t.final_status==='approved')return '<span class="b ok">paid</span>';
+  return '<span class="b hurt">customer blocked</span>';
+}
+function idLine(t){
+  if(t.settlement_live&&t.settlement_ref){
+    if(t.settlement_rail==='stripe')return `<a href="https://dashboard.stripe.com/test/payments/${encodeURIComponent(t.settlement_ref)}" target="_blank" rel="noopener">Stripe ${esc(t.settlement_ref)}</a>`;
+    return `<span style="color:var(--obp)">OBP ${esc(t.settlement_ref)}</span>`}
+  return t.method==='bank_transfer'?'bank transfer':'card';
+}
+function numbers(tx){
+  const f=tx.filter(t=>t.is_fraud),h=tx.filter(t=>!t.is_fraud);
+  const stop=f.filter(t=>t.final_status!=='approved').length,pass=f.filter(t=>t.final_status==='approved');
+  const blk=h.filter(t=>['declined','held_for_review','challenge_failed'].includes(t.final_status)).length;
+  $('n1').textContent=f.length?pct(stop/f.length):'–';
+  $('n2').textContent=eur(pass.reduce((s,t)=>s+(t.amount_minor||0),0));
+  $('n3').textContent=h.length?pct(blk/h.length):'–';
+}
+function gapCard(rep){
+  const order={critical:0,high:1,medium:2,low:3};
+  const f=(rep.findings||[]).slice().sort((a,b)=>order[a.severity]-order[b.severity]||(b.impact_minor||0)-(a.impact_minor||0))[0];
+  if(!f){$('gap').innerHTML='<span class="tag" style="background:var(--ok)">no gap</span><h2>No fraud got through in this run.</h2>';return}
+  $('gap').innerHTML=`<span class="tag">${esc({critical:'critical',high:'high',medium:'medium',low:'low'}[f.severity]||f.severity)}</span>
+   <h2>${esc(nm(f.scenario))}</h2><div class="loss">${eur(f.impact_minor)}</div>
+   <p>${esc(f.description)}</p>
+   <div class="rule"><small>STRIPE RADAR RULE, READY</small>${esc(f.radar_rule||f.countermeasure)}</div>
+   <button class="copy" id="cp">Copy the rule</button>`;
+  $('cp').onclick=()=>navigator.clipboard.writeText(f.radar_rule||f.countermeasure).then(()=>$('cp').textContent='Copied');
+}
+function play(data){
+  const my=++anim,tx=data.tx;const s=$('stream');s.innerHTML='';
+  // show live-settled payments a bit more often by keeping the real order
+  let i=0;const per=reduce?0:Math.max(35,Math.min(160,8000/tx.length));
+  $('gap').innerHTML='<p class="empty" style="padding:0">Analysing…</p>';
+  const tick=()=>{if(my!==anim)return;const t=tx[i++];
+    s.insertAdjacentHTML('afterbegin',`<div class="pay"><span class="d" style="background:${t.is_fraud?'var(--bad)':'var(--metal)'}"></span><div class="who">${esc(nm(t.agent_type))}<small>${idLine(t)}</small></div><span class="amt">${((t.amount_minor||0)/100).toLocaleString('it-IT',{minimumFractionDigits:2})} €</span>${badge(t)}</div>`);
+    if(s.children.length>40)s.lastElementChild.remove();
+    numbers(tx.slice(0,i));$('cnt').textContent=`${i} / ${tx.length}`;
+    if(i<tx.length)reduce?tick():setTimeout(tick,per);else gapCard(data.report)};
+  tick();
+}
+async function open(id,d0){const d=d0||await api('/api/run/'+id);window.LAST=d;if(window.onRun)window.onRun(d);$('runid').textContent='run '+id+' · '+(d.report.run.rules||{}).name;play(d)}
+$('go').onclick=async()=>{
+  const b=$('go');b.disabled=true;b.innerHTML='<span class="spin"></span>Attack running';
+  try{let r;try{r=await api('/api/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenario:$('live').checked?'live-demo.yaml':'demo.yaml',rules,live:$('live').checked})})}catch(_){const nm=rules.replace(/^fraud_rules_?/,'').replace('.yaml','')||'baseline',rs=await api('/api/runs');r=rs.find(x=>x.scenario==='demo'&&x.rules===nm)||rs[0]}await open(r.run_id,r.data)}
+  catch(e){$('stream').innerHTML='<div class="empty">The run did not start: '+esc(String(e.message).slice(0,200))+'</div>'}
+  finally{b.disabled=false;b.textContent='Launch attack'}};
+// open the latest live run on load, if any, without animation-heavy wait
+api('/api/runs').then(rs=>{const r=rs.find(x=>x.live>0)||rs[0];if(r)open(r.run_id)}).catch(()=>{});
+}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=m=>'€'+Math.round((m||0)/100).toLocaleString('en-US');
+const pc=x=>x==null?'–':(x*100).toFixed(1)+'%';
+const N={card_testing:'Card testing',velocity_abuse:'Card drained in minutes',geo_mismatch:'Country mismatch',low_and_slow:'Low and slow',bin_enumeration:'Sequential card numbers',synthetic_identity:'Synthetic identity',agent_prompt_injection:'Prompt-injected AI assistant',agent_mandate_drift:'AI assistant over its mandate',rogue_ai_agent:'Hijacked AI agent',checkout_bot:'Bot posing as human',adaptive_bandit:'Adaptive attacker',adaptive_llm:'Claude attacker'};
+window.onRun=d=>{const r=d.report,m=r.metrics_overall,run=r.run||{};
+ $('r-run').textContent='Run '+(run.run_id||'')+' · rules: '+((run.rules||{}).name||'');
+ $('r-meta').textContent=`${m.n_payments} payments · ${m.n_fraud} fraud attempts · ${m.n_legit} honest`;
+ const sc=m.protection_score||0,col=sc>=90?'#5EE3A1':sc>=75?'#F3D98B':'#FF5D73';
+ const gr=$('r-grade');gr.textContent=sc>=90?'Strong':sc>=75?'Needs work':'Weak';gr.style.background=col+'22';gr.style.color=col;
+ $('g-arc').setAttribute('stroke',col);window.GSC=sc;
+ window.CNT=[['r-score',sc,v=>v.toFixed(1)],['r-det',m.detection_rate*100,v=>v.toFixed(1)+'%'],['r-loss',m.simulated_loss_minor/100,v=>'€'+Math.round(v).toLocaleString('en-US')],['r-fp',m.false_positive_rate*100,v=>v.toFixed(1)+'%']];
+ const by=(r.metrics_by_scenario||[]).filter(x=>x.n_fraud>0).sort((a,b)=>b.simulated_loss_minor-a.simulated_loss_minor||a.detection_rate-b.detection_rate).slice(0,6);
+ const holes=by.filter(x=>x.simulated_loss_minor>0).length;
+ const pill=$('r-pill');pill.textContent=holes?`${holes} hole${holes>1?'s':''} found`:'No holes found';pill.classList.toggle('ok',!holes);
+ $('r-by').innerHTML=by.map(x=>{const st=Math.round(x.detection_rate*x.n_fraud),l=x.simulated_loss_minor;
+  return `<div class="ar"><span class="sd" style="background:${l>=100000?'#FF5D73':l>0?'#F3D98B':'#5EE3A1'}"></span><div class="nm"><b>${esc(N[x.scope]||x.scope)}</b><small>${st} of ${x.n_fraud} attempts stopped</small></div><div class="ab"><i class="s" data-w="${(x.detection_rate*100).toFixed(1)}"></i></div><em class="${l?'':'z'}">${l?eur(l):'€0'}</em></div>`}).join('');
+ const seen={},gaps=(r.findings||[]).slice().sort((a,b)=>(b.impact_minor||0)-(a.impact_minor||0)).filter(f=>seen[f.scenario]?0:(seen[f.scenario]=1)).slice(0,4);
+ const top=gaps.find(f=>f.radar_rule);const fx=$('r-fix');
+ if(top){fx.hidden=false;fx.innerHTML=`<small>Fix for the worst hole · ${esc(N[top.scenario]||top.scenario)}</small><code>${esc(top.radar_rule)}</code>`}else fx.hidden=true;
+ $('c-rep').innerHTML=gaps.slice(0,4).map(f=>`${esc(N[f.scenario]||f.scenario)} · ${eur(f.impact_minor)}`).join('<br>')+`<br>fraud stopped ${pc(m.detection_rate)}`;
+ $('c-new').innerHTML=gaps.slice(0,3).map(f=>esc(f.radar_rule||f.countermeasure)).join('<br>')||'no new rule needed';
+ if($('p-report').classList.contains('on'))window.playReport();
+};
+window.playReport=()=>{
+ const C=2*Math.PI*92;$('g-arc').setAttribute('stroke-dasharray',`${((window.GSC||0)/100*C).toFixed(1)} ${C}`);
+ (window.CNT||[]).forEach(([id,to,f])=>{const el=$(id),t0=performance.now(),D=1300;const step=t=>{const p=Math.min(1,(t-t0)/D),e=1-Math.pow(1-p,3);el.textContent=f(to*e);if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)});
+ document.querySelectorAll('#r-by .s').forEach((b,k)=>{b.style.width='0';setTimeout(()=>b.style.width=b.dataset.w+'%',700+k*120)});
+};
+const pages=['p-console','p-report','p-claude','p-loop'].map(id=>$(id)),dots=[...document.querySelectorAll('.dots a')];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting||(e.intersectionRatio<.4&&e.intersectionRect.height<innerHeight*.4))return;const el=e.target;el.classList.add('on');
+ if(el.id==='p-report')window.playReport();else if(el.id!=='p-loop')el.querySelectorAll('[data-w]').forEach(b=>b.style.width=b.dataset.w+'%');const i=pages.indexOf(el);dots.forEach((d,k)=>d.classList.toggle('on',k===i))}),{threshold:[0,.1,.2,.3,.4,.6]});
+pages.forEach(p=>io.observe(p));
+
+}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const svg=$('loopSvg'),CX=300,CY=300,R=220,TAU=Math.PI*2;
+const STEPS=[
+ {t:'Attack',s:'fraudsters + honest customers',c:'#FF5D73',ic:'<circle r="13" fill="none" stroke="C" stroke-width="2.6"/><circle r="4" fill="C"/><path d="M0 -21V-9M0 9V21M-21 0H-9M9 0H21" stroke="C" stroke-width="2.6" stroke-linecap="round"/>',cap:'<b>1 · Attack.</b> Fraudsters and honest customers, including AI shopping agents, hit the fraud engine.'},
+ {t:'Settle',s:'Stripe · OBP sandbox',c:'#2DD4BF',ic:'<rect x="-17" y="-12" width="34" height="24" rx="4" fill="none" stroke="C" stroke-width="2.6"/><path d="M-17 -4H17" stroke="C" stroke-width="4"/><path d="M-11 6H-3" stroke="C" stroke-width="2.6" stroke-linecap="round"/>',cap:'<b>2 · Settle.</b> Approved payments really run on Stripe test mode and the Open Bank Project sandbox.'},
+ {t:'Report',s:'every hole priced in €',c:'#E8E8E6',ic:'<path d="M-11 -16H5L12 -9V16H-11Z" fill="none" stroke="C" stroke-width="2.6" stroke-linejoin="round"/><path d="M-5 -4H6M-5 3H6M-5 10H2" stroke="C" stroke-width="2.6" stroke-linecap="round"/>',cap:'<b>3 · Report.</b> Fraud that got through and honest customers turned away, measured in euros.'},
+ {t:'Claude',s:'proposes + re-tests rules',c:'#D97757',ic:[...Array(12)].map((_,i)=>`<rect x="-2.2" y="-21" width="4.4" height="13" rx="2.2" fill="C" transform="rotate(${i*30})"/>`).join('')+'<circle r="5" fill="C"/>',cap:'<b>4 · Claude.</b> Explains each hole and proposes new rules. The simulator re-tests them on the same attacks.'},
+ {t:'New rules',s:'a person approves',c:'#A9B2FF',ic:'<path d="M0 -18L14 -12V-1C14 9 8 15 0 18C-8 15 -14 9 -14 -1V-12Z" fill="none" stroke="C" stroke-width="2.6" stroke-linejoin="round"/><path d="M-6 0L-1 5L7 -5" fill="none" stroke="C" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',cap:'<b>5 · New fraud agent.</b> A person approves the verified rules, and the stronger agent faces the next attack.'}];
+const LOOPS=[{n:'32.9%',e:'€14,073',lv:1},{n:'75.8%',e:'€2,726',lv:2},{n:'94.5%',e:'€482',lv:3}];
+const ang=i=>-Math.PI/2+i*TAU/5,pt=(a,r=R)=>[CX+r*Math.cos(a),CY+r*Math.sin(a)];
+let h=`<defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#A9B2FF"/></marker>
+<radialGradient id="cg"><stop offset="0" stop-color="rgba(99,91,255,.35)"/><stop offset="1" stop-color="rgba(99,91,255,0)"/></radialGradient></defs>
+<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="#1C1D23" stroke-width="22"/>`;
+const GAP=0.30;
+for(let i=0;i<5;i++){const a1=ang(i)+GAP,a2=ang(i+1)-GAP,[x1,y1]=pt(a1),[x2,y2]=pt(a2);
+ h+=`<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${R} ${R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="#3A3C4A" stroke-width="3"/>`;
+ h+=`<path class="flow" d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${R} ${R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="#A9B2FF" stroke-width="3" stroke-linecap="round" marker-end="url(#ah)"/>`}
+h+=`<circle cx="${CX}" cy="${CY}" r="150" fill="url(#cg)"/>`;
+// shield in the centre, three level rings
+h+=`<g id="lvl">${[0,1,2].map(k=>`<circle cx="${CX}" cy="${CY}" r="${96+k*16}" fill="none" stroke="#2A2B36" stroke-width="5" class="lr"/>`).join('')}</g>`;
+h+=`<path d="M${CX} ${CY-74}L${CX+56} ${CY-50}V${CY-6}C${CX+56} ${CY+36} ${CX+30} ${CY+62} ${CX} ${CY+76}C${CX-30} ${CY+62} ${CX-56} ${CY+36} ${CX-56} ${CY-6}V${CY-50}Z" fill="rgba(99,91,255,.18)" stroke="#A9B2FF" stroke-width="3" id="shield"/>`;
+h+=`<text x="${CX}" y="${CY-24}" text-anchor="middle" font-size="15" font-weight="600" fill="#A9B2FF" font-family="Inter Tight,sans-serif" letter-spacing="1.5" id="cLoop">LOOP 1</text>`;
+h+=`<text x="${CX}" y="${CY+18}" text-anchor="middle" font-size="44" font-weight="600" fill="#E8E8E6" font-family="Inter Tight,sans-serif" letter-spacing="-1.5" id="cVal">32.9%</text>`;
+h+=`<text x="${CX}" y="${CY+42}" text-anchor="middle" font-size="14" fill="#9A9B97" font-family="Inter Tight,sans-serif">fraud stopped</text>`;
+STEPS.forEach((st,i)=>{const a=ang(i),[x,y]=pt(a),[lx,ly]=pt(a,R+78);const anc=Math.abs(Math.cos(a))<.3?'middle':Math.cos(a)>0?'start':'end';const dy=Math.sin(a)<-.5?-14:Math.sin(a)>.5?8:-6;
+ h+=`<g class="node" id="nd${i}"><circle class="halo" cx="${x}" cy="${y}" r="62" fill="none" stroke="${st.c}" stroke-opacity=".35" stroke-width="10"/><circle class="bg" cx="${x}" cy="${y}" r="46" fill="#111117" stroke="${st.c}" stroke-width="2"/><g transform="translate(${x} ${y})"></g>
+ <text class="t1" x="${lx}" y="${ly+dy}" text-anchor="${anc}" font-size="23" font-weight="600" fill="#C9CAC6" font-family="Inter Tight,sans-serif">${st.t}</text><text x="${lx}" y="${ly+dy+22}" text-anchor="${anc}" font-size="16" fill="#9A9B97" font-family="Inter Tight,sans-serif">${st.s}</text></g>`});
+h+=`<g id="tok"><circle r="14" fill="rgba(169,178,255,.25)"/><circle r="7" fill="#fff"/></g>`;
+svg.innerHTML=h.replaceAll('stroke="C"','').replaceAll('fill="C"','');
+// fix icons: replace colour placeholders properly
+STEPS.forEach((st,i)=>{const g=svg.querySelector(`#nd${i} g`);g.innerHTML=st.ic.replaceAll('"C"',`"${st.c}"`)});
+const cap=$('cap'),laps=[...document.querySelectorAll('.lap')],tok=$('tok'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let raf=0,t0=0,lastStep=-1,lastLoop=-1;const PER=2600;
+function setLoop(k){LOOPS.forEach((_,j)=>{laps[j].classList.toggle('act',j===k);laps[j].classList.toggle('done',j<k)});
+ laps[k].querySelectorAll('[data-w]').forEach(b=>{b.style.width='0';setTimeout(()=>b.style.width=b.dataset.w+'%',120)});
+ $('cLoop').textContent='LOOP '+(k+1);$('cVal').textContent=LOOPS[k].n;
+ svg.querySelectorAll('.lr').forEach((c,j)=>c.setAttribute('stroke',j<=k?['#635BFF','#8C86FF','#A9B2FF'][j]:'#2A2B36'));
+ $('shield').setAttribute('fill',`rgba(99,91,255,${.14+k*.12})`)}
+function setStep(i){STEPS.forEach((_,j)=>svg.querySelector('#nd'+j).classList.toggle('act',j===i));cap.style.opacity=0;setTimeout(()=>{cap.innerHTML=STEPS[i].cap;cap.style.opacity=1},180)}
+function frame(t){if(!t0)t0=t;const el=t-t0,tot=Math.floor(el/PER),step=tot%5,loop=Math.floor(tot/5)%3,p=(el%PER)/PER;
+ if(loop!==lastLoop){lastLoop=loop;setLoop(loop)}
+ if(step!==lastStep){lastStep=step;setStep(step)}
+ // token rests on the node for the first 45% of the step, then travels along the arrow
+ const q=p<.45?0:(p-.45)/.55,e=q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2,a=ang(step)+e*(TAU/5);const [x,y]=pt(a);tok.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+ raf=requestAnimationFrame(frame)}
+function start(){cancelAnimationFrame(raf);t0=0;lastStep=-1;lastLoop=-1;if(reduce){setLoop(2);setStep(4);return}raf=requestAnimationFrame(frame)}
+new IntersectionObserver(es=>{if(es[0].isIntersecting)start();else cancelAnimationFrame(raf)},{threshold:.1}).observe($('p-loop'));
+setLoop(0);setStep(0);const [x0,y0]=pt(ang(0));tok.setAttribute('transform',`translate(${x0} ${y0})`);
+}
+</script>
+</body>
+</html>

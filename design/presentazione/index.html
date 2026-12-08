@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraud Red Team · presentation</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Deck della presentazione, stesso stile del mini sito (direzione E).
+     Frecce / spazio / clic per avanzare. Ogni numero viene dal repo del team
+     (README + `fraud-redteam showcase`, offline, seed fissi, 5 dic 2026). */
+  :root {
+    --bg: #080809; --graphite: #2B2C2C; --metal: #70716D; --violet: #2A2275; --accent: #635BFF;
+    --ok: #A9B2FF; --ko: #F1EEFF; --text: #E8E8E6; --muted: #9A9B97;
+    --sans: 'Inter Tight', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; overflow: hidden; }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center; z-index: 1; }
+
+  .slide { position: absolute; inset: 0; padding: 130px 150px 120px; display: flex; flex-direction: column; justify-content: center;
+           opacity: 0; visibility: hidden; transition: opacity 500ms var(--ease), visibility 0s 500ms; overflow: hidden;
+           /* il fascio di luce del sito, in versione statica (vale anche nel PDF) */
+           background:
+             radial-gradient(ellipse 9% 70% at 74% 50%, rgba(99, 91, 255, .30), transparent 70%),
+             radial-gradient(ellipse 2% 90% at 74% 50%, rgba(169, 178, 255, .28), transparent 75%),
+             radial-gradient(ellipse 40% 60% at 74% 55%, rgba(42, 34, 117, .35), transparent 70%),
+             var(--bg); }
+  .slide.on { opacity: 1; visibility: visible; transition: opacity 500ms var(--ease); }
+  .slide::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .55;
+                  background-image: radial-gradient(1.6px 1.6px at 71% 18%, #C9CEFF, transparent), radial-gradient(1.2px 1.2px at 77% 32%, #A9B2FF, transparent),
+                    radial-gradient(1.4px 1.4px at 73% 64%, #DDE0FF, transparent), radial-gradient(1px 1px at 79% 78%, #A9B2FF, transparent),
+                    radial-gradient(1.3px 1.3px at 69% 86%, #C9CEFF, transparent), radial-gradient(1px 1px at 76% 9%, #DDE0FF, transparent); }
+
+  .kick { font: 22px var(--mono); color: var(--metal); letter-spacing: .04em; margin-bottom: 34px; }
+  h1, h2 { font-weight: 500; letter-spacing: -0.035em; margin: 0; }
+  h1 { font-size: 150px; line-height: .96; }
+  h2 { font-size: 96px; line-height: 1.0; }
+  .dim { color: var(--metal); }
+  .say { font-size: 40px; line-height: 1.35; color: var(--muted); max-width: 34ch; margin: 44px 0 0; }
+  .say b { color: var(--text); font-weight: 500; }
+  .fine { font: 22px var(--mono); color: var(--metal); margin-top: 36px; }
+  .foot { position: absolute; left: 150px; right: 150px; bottom: 56px; display: flex; justify-content: space-between; font: 20px var(--mono); color: var(--metal); }
+  .foot b { color: var(--text); font-weight: 500; }
+
+  /* comparsa da sfocato a nitido, come nel sito */
+  .r { opacity: 0; filter: blur(10px); transform: translateY(18px); transition: opacity 700ms var(--ease), filter 700ms var(--ease), transform 700ms var(--ease); }
+  .on .r { opacity: 1; filter: none; transform: none; }
+  .on .r.d1 { transition-delay: 150ms; } .on .r.d2 { transition-delay: 350ms; } .on .r.d3 { transition-delay: 600ms; } .on .r.d4 { transition-delay: 900ms; }
+
+  .ico { width: 64px; height: 64px; stroke: var(--ok); fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 60px; max-width: 1300px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 64px; }
+  .card { border: 1px solid var(--graphite); border-radius: 24px; background: rgba(12, 12, 14, .9); padding: 44px; }
+  .card h3 { font: 500 42px var(--sans); letter-spacing: -0.015em; margin: 26px 0 12px; }
+  .card p { margin: 0; font-size: 30px; line-height: 1.4; color: var(--muted); }
+  .card .n { font: 22px var(--mono); color: var(--metal); }
+
+  .pill { display: inline-flex; align-items: center; gap: 10px; font: 500 26px var(--sans); padding: 8px 22px; border-radius: 999px; border: 2px solid currentColor; white-space: nowrap; }
+  .pill.good { color: var(--ok); }
+  .pill.work { color: #D2C8FF; border-style: dashed; }
+  .pill.risk { background: var(--ko); border-color: var(--ko); color: #15122A; font-weight: 600; }
+
+  .list { list-style: none; margin: 50px 0 0; padding: 0; display: grid; gap: 20px; font-size: 38px; }
+  .list li::before { content: '→'; font-family: var(--mono); color: var(--ok); margin-right: 22px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 90px; margin-top: 40px; }
+  .two h3 { font: 22px var(--mono); color: var(--metal); font-weight: 400; margin: 0; }
+
+  /* pagella */
+  .report { display: grid; grid-template-columns: 520px 1fr; gap: 80px; margin-top: 44px; max-width: 1500px; padding: 44px 56px; }
+  .num { font: 500 170px var(--sans); letter-spacing: -0.05em; line-height: 1; }
+  .num small { font-size: .26em; color: var(--metal); letter-spacing: 0; }
+  .lbl { font: 22px var(--mono); color: var(--metal); letter-spacing: .04em; }
+  .rowr { border-top: 1px solid var(--graphite); padding: 20px 0; }
+  .rowr .top { display: flex; justify-content: space-between; align-items: center; gap: 20px; font: 500 38px var(--sans); }
+  .rowr .top b { font: 500 46px var(--mono); color: var(--ko); }
+  .rowr .mean { font-size: 28px; color: var(--muted); margin-top: 8px; }
+
+  /* il grafico: si anima solo transform/opacity, in puro CSS */
+  .chart { display: grid; grid-template-columns: 1fr 560px; gap: 60px; margin-top: 100px; align-items: end; }
+  .plot { position: relative; height: 380px; border-bottom: 2px solid var(--metal); margin-left: 60px; }
+  .gl { position: absolute; left: 0; right: 0; bottom: calc(var(--v) * 1%); border-top: 1px solid #1d1e1f; }
+  .gl i { position: absolute; left: -60px; top: -14px; font: 20px var(--mono); font-style: normal; color: var(--metal); }
+  .bars { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6%; padding: 0 4%; }
+  .bar { position: relative; }
+  .bar .fill { position: absolute; inset: 0; transform-origin: bottom; transform: scaleY(0); border-radius: 10px 10px 0 0;
+               background: linear-gradient(to top, rgba(42, 34, 117, .55), rgba(99, 91, 255, .95)); transition: transform 1100ms cubic-bezier(.3, 1.35, .5, 1); }
+  .bar .cap { position: absolute; left: 0; right: 0; bottom: calc(var(--v) * 1%); text-align: center; padding-bottom: 14px; font: 500 58px var(--sans); letter-spacing: -0.03em;
+              opacity: 0; transform: translateY(20px); transition: opacity 500ms var(--ease), transform 500ms var(--ease); }
+  .bar.trap .fill { background: none; border: 3px dashed #D2C8FF; border-bottom: 0; }
+  .on .bar .fill { transform: scaleY(calc(var(--v) / 100)); }
+  .on .bar .cap { opacity: 1; transform: none; }
+  .on .bar:nth-child(1) .fill { transition-delay: 500ms; }  .on .bar:nth-child(1) .cap { transition-delay: 1300ms; }
+  .on .bar:nth-child(2) .fill { transition-delay: 1700ms; } .on .bar:nth-child(2) .cap { transition-delay: 2500ms; }
+  .on .bar:nth-child(3) .fill { transition-delay: 2900ms; } .on .bar:nth-child(3) .cap { transition-delay: 3700ms; }
+  .on .bar:nth-child(4) .fill { transition-delay: 4100ms; } .on .bar:nth-child(4) .cap { transition-delay: 4900ms; }
+  .xl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6%; padding: 0 4%; margin: 22px 0 0 60px; }
+  .xl div { font: 500 26px var(--sans); line-height: 1.25; }
+  .xl small { display: block; font: 19px var(--mono); color: var(--metal); margin-top: 8px; line-height: 1.4; }
+  .saved { padding: 44px; }
+  .saved .big { font: 500 92px var(--sans); white-space: nowrap; letter-spacing: -0.03em; line-height: 1; margin: 18px 0 26px; color: #fff; font-variant-numeric: tabular-nums; }
+  .saved .row { display: flex; justify-content: space-between; border-top: 1px solid var(--graphite); padding: 16px 0; font: 500 24px var(--mono); }
+
+  .big3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 64px; }
+  .stat b { display: block; font: 500 130px var(--sans); letter-spacing: -0.04em; line-height: 1; }
+  .stat span { display: block; font-size: 30px; color: var(--muted); margin-top: 16px; line-height: 1.35; }
+  code { font: 24px/1.5 var(--mono); color: var(--ok); }
+
+  #hint { position: fixed; right: 24px; bottom: 18px; z-index: 2; font: 12px var(--mono); color: var(--metal); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .r, .bar .fill, .bar .cap, .slide { transition: none !important; }
+  }
+  /* PDF: una slide per pagina, tutto nello stato finale */
+  @page { size: 1920px 1080px; margin: 0; }
+  @media print {
+    html, body { overflow: visible; height: auto; }
+    #fx, #hint { display: none; }
+    #stage { position: static; transform: none !important; width: 1920px; height: auto; }
+    .slide { position: relative; width: 1920px; height: 1080px; opacity: 1; visibility: visible; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .r { opacity: 1; filter: none; transform: none; transition: none; }
+    .bar .fill { transform: scaleY(calc(var(--v) / 100)); transition: none; }
+    .bar .cap { opacity: 1; transform: none; transition: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="stage">
+
+  <!-- 1 -->
+  <section class="slide" aria-label="Title">
+    <div class="kick r">| HACK THE TRANSACTION · MILANO 2026 |</div>
+    <h1 class="r d1">We attack your checkout<br><span class="dim">before fraudsters do.</span></h1>
+    <p class="say r d2"><b>Fraud Red Team</b> tests your fraud protection safely, with simulated fraudsters and simulated customers.</p>
+  </section>
+
+  <!-- 2 -->
+  <section class="slide" aria-label="The problem">
+    <div class="kick r">| THE PROBLEM |</div>
+    <h2 class="r d1">Fraud protection has two jobs.</h2>
+    <div class="grid2 r d2">
+      <div class="card">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M12 6v4M12 15v6M9 18l3 3 3-3"/></svg>
+        <h3>Stop thieves</h3><p>Stolen cards and fake orders that get paid.</p>
+      </div>
+      <div class="card">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 10h10.3L20 7H7"/><circle cx="9" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/><path d="M11 8.5l3 3M14 8.5l-3 3"/></svg>
+        <h3>Let good customers buy</h3><p>Real buyers told no by mistake, who don't come back.</p>
+      </div>
+    </div>
+    <p class="say r d3">Today, rules are tuned by hand and <b>tested on real money and real customers.</b></p>
+  </section>
+
+  <!-- 3 -->
+  <section class="slide" aria-label="Why now">
+    <div class="kick r">| WHY NOW |</div>
+    <h2 class="r d1">AI assistants are starting<br><span class="dim">to pay for people.</span></h2>
+    <p class="say r d2">Rules written for people get them wrong in two ways:</p>
+    <ul class="list r d3">
+      <li>they <b>block honest assistants</b>, and the shop loses the sale</li>
+      <li>or they <b>let hijacked assistants through</b>, and fraud gets paid</li>
+    </ul>
+  </section>
+
+  <!-- 4 -->
+  <section class="slide" aria-label="How it works">
+    <div class="kick r">| HOW IT WORKS |</div>
+    <h2 class="r d1">We play the fraudster, safely.</h2>
+    <div class="grid3 r d2">
+      <div class="card"><div class="n">01</div><h3>Fake fraudsters attack</h3><p>Ten kinds of real fraud tricks, on a safe copy with test cards.</p></div>
+      <div class="card"><div class="n">02</div><h3>Fake good customers shop</h3><p>At the same time, to see who gets blocked by mistake.</p></div>
+      <div class="card"><div class="n">03</div><h3>You get a clear report</h3><p>What got through, what it costs in euros, and how to fix it.</p></div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="slide" aria-label="Who we simulate">
+    <div class="kick r">| WHO WE SIMULATE |</div>
+    <h2 class="r d1">Fraudsters and good customers,<br><span class="dim">all fake.</span></h2>
+    <div class="two r d2">
+      <div>
+        <h3>FRAUDSTERS</h3>
+        <ul class="list" style="font-size:31px;gap:14px;margin-top:26px">
+          <li>Stolen cards tested with tiny purchases</li>
+          <li>Many payments in seconds, changing devices</li>
+          <li>Card, connection and shipping in different countries</li>
+          <li>Slow attacks, fake identities</li>
+          <li>AI assistants tricked by hidden instructions</li>
+          <li>Hijacked assistants, bots posing as people</li>
+        </ul>
+      </div>
+      <div>
+        <h3>GOOD CUSTOMERS</h3>
+        <ul class="list" style="font-size:31px;gap:14px;margin-top:26px">
+          <li>Regular shoppers and families</li>
+          <li>First-time buyers</li>
+          <li>Travellers and big spenders</li>
+          <li>Honest AI assistants shopping for their owner</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6: run classico demo.yaml sulle regole di base -->
+  <section class="slide" aria-label="The report">
+    <div class="kick r">| THE REPORT · READ IT IN FIVE SECONDS |</div>
+    <h2 class="r d1">One score, in euros.</h2>
+    <div class="report card r d2">
+      <div>
+        <span class="lbl">PROTECTION SCORE</span>
+        <div class="num">87.4<small>/100</small></div>
+        <div style="margin-top:22px"><span class="pill work">◐ Needs work</span></div>
+      </div>
+      <div>
+        <div class="rowr"><div class="top"><span>Fraud that got through</span><b>€ 2,040</b></div><div class="mean">Your rules stopped 55.9% of attempts.</div></div>
+        <div class="rowr"><div class="top"><span>Good customers turned away</span><b>€ 415</b></div><div class="mean">Honest orders refused by mistake: 1.0%.</div></div>
+        <div class="rowr"><div class="top"><span>Slow attacks not caught at all</span><span class="pill risk">✕ Critical</span></div><div class="mean">Small purchases, under every limit, look normal.</div></div>
+      </div>
+    </div>
+    <div class="fine r d3">Real run on simulated data · 334 test payments · one simulated week</div>
+  </section>
+
+  <!-- 7 -->
+  <section class="slide" aria-label="Every hole has a fix">
+    <div class="kick r">| EVERY HOLE COMES WITH ITS FIX |</div>
+    <h2 class="r d1">Not just "you have a problem".<br><span class="dim">The exact fix.</span></h2>
+    <div class="card r d2" style="margin-top:44px;max-width:1500px;display:grid;gap:18px">
+      <div><span class="pill risk">✕ High</span></div>
+      <div style="font:500 44px var(--sans)">The same card can try 6 times in one hour without being blocked.</div>
+      <div style="font-size:32px;color:var(--muted)"><b style="color:var(--text);font-weight:500">Fix:</b> from the 6th attempt, ask for 3-D Secure, and refuse after.</div>
+      <div><span class="lbl">STRIPE RADAR RULE</span><br><code>Block if :total_charges_per_card_number_hourly: &gt; 5</code></div>
+      <div><span class="lbl">OPEN BANK PROJECT CONTROL</span><br><code>Counterparty limit · max 25 transactions a month</code></div>
+    </div>
+  </section>
+
+  <!-- 8: il "wow". agentic.yaml contro quattro set di regole -->
+  <section class="slide" id="wow" aria-label="Test, fix, test again">
+    <div class="kick r">| TEST · FIX · TEST AGAIN |</div>
+    <h2 class="r d1" style="font-size:76px">Same AI-assistant traffic, four sets of rules.</h2>
+    <div class="chart r d2">
+      <div>
+        <div class="plot" role="img" aria-label="Protection score: 62.5 with rules made for people, 78.6 when every bot is blocked, 85.0 with signed mandates, 96.1 with signed mandates and the owner's limits.">
+          <div class="gl" style="--v:25"><i>25</i></div><div class="gl" style="--v:50"><i>50</i></div><div class="gl" style="--v:75"><i>75</i></div><div class="gl" style="--v:100"><i>100</i></div>
+          <div class="bars">
+            <div class="bar" style="--v:62.5"><div class="fill"></div><div class="cap">62.5</div></div>
+            <div class="bar trap" style="--v:78.6"><div class="fill"></div><div class="cap">78.6</div></div>
+            <div class="bar" style="--v:85"><div class="fill"></div><div class="cap">85.0</div></div>
+            <div class="bar" style="--v:96.1"><div class="fill"></div><div class="cap">96.1</div></div>
+          </div>
+        </div>
+        <div class="xl">
+          <div>Rules for people<small>fraud € 11,690<br>turned away € 297</small></div>
+          <div>Block all bots<small>fraud € 0<br>turned away € 5,677</small></div>
+          <div>Signed mandates<small>fraud € 2,726<br>turned away € 297</small></div>
+          <div>+ owner's limits<small>fraud € 482<br>turned away € 297</small></div>
+        </div>
+      </div>
+      <div class="card saved">
+        <span class="lbl">MONEY SAVED VS. THE FIRST RULES</span>
+        <div class="big">€ <span id="saved" data-to="11208">11,208</span></div>
+        <div class="row"><span>fraud</span><span>€ 11,690 → € 482</span></div>
+        <div class="row"><span>good customers lost</span><span>€ 297 → € 297</span></div>
+        <div class="row"><span>fraud stopped</span><span>39.1% → 94.5%</span></div>
+      </div>
+    </div>
+    <div class="fine r d3">PROTECTION SCORE /100 · real run on simulated data, fixed seeds · reproducible with one command</div>
+  </section>
+
+  <!-- 9 -->
+  <section class="slide" aria-label="The trap">
+    <div class="kick r">| THE TRAP |</div>
+    <h2 class="r d1">"Just block all bots"<br><span class="dim">stops every fraud…</span></h2>
+    <div class="big3 r d2">
+      <div class="stat"><b>€ 0</b><span>fraud that got through</span></div>
+      <div class="stat"><b style="color:var(--ko)">€ 5,677</b><span>of good sales lost:<br>every honest AI assistant blocked</span></div>
+      <div class="stat"><b>50%</b><span>of good customers<br>turned away</span></div>
+    </div>
+    <p class="say r d3">Fraud Red Team <b>catches this before it goes live</b>: the risky rule is stopped and never released.</p>
+  </section>
+
+  <!-- 10: dal README, live-demo.yaml -->
+  <section class="slide" aria-label="Real test payments">
+    <div class="kick r">| REAL PAYMENTS, IN TEST MODE |</div>
+    <h2 class="r d1">Not a mock-up:<br><span class="dim">real sandbox payments.</span></h2>
+    <div class="big3 r d2">
+      <div class="stat"><b>51</b><span>test payments in one live run</span></div>
+      <div class="stat"><b>10</b><span>card payments on<br>Stripe test mode</span></div>
+      <div class="stat"><b>8</b><span>bank transfers on the<br>Open Bank Project sandbox</span></div>
+    </div>
+    <p class="say r d3">The merchant's sandbox balance went up by <b>exactly € 577.73</b>, the sum of the 8 transfers.</p>
+  </section>
+
+  <!-- 11 -->
+  <section class="slide" aria-label="Safe by design">
+    <div class="kick r">| SAFE BY DESIGN |</div>
+    <h2 class="r d1">It never touches<br><span class="dim">real money or real people.</span></h2>
+    <div class="grid3 r d2">
+      <div class="card"><h3 style="margin-top:0">Test cards and fake data only</h3><p>Live keys are refused. No personal data.</p></div>
+      <div class="card"><h3 style="margin-top:0">Kill switch and limits</h3><p>Only approved destinations. Every action logged.</p></div>
+      <div class="card"><h3 style="margin-top:0">AI proposes, a person decides</h3><p>Claude suggests fixes, the simulator checks them. Nothing applied on its own.</p></div>
+    </div>
+  </section>
+
+  <!-- 12: sezione Business del README -->
+  <section class="slide" aria-label="Who buys it">
+    <div class="kick r">| WHO BUYS IT |</div>
+    <h2 class="r d1">Anyone who writes<br><span class="dim">fraud rules.</span></h2>
+    <ul class="list r d2">
+      <li>Risk teams at payment providers and banks</li>
+      <li>Shops and marketplaces with their own rules, for example on Stripe Radar</li>
+      <li>A test before every rule change, plus a one-off "AI-assistant readiness" check</li>
+    </ul>
+    <p class="say r d3">Next: catching slow fraud rings by linking accounts, and testing real fraud engines side by side.</p>
+  </section>
+
+  <!-- 13 -->
+  <section class="slide" aria-label="Close">
+    <h1 class="r">Find the holes<br><span class="dim">before fraudsters do.</span></h1>
+    <p class="say r d1"><b>Fraud Red Team</b> · Hack The Transaction · Milano 2026</p>
+    <div class="fine r d2">Hackathon prototype · simulated data · sandbox only · not affiliated with Stripe or Open Bank Project</div>
+  </section>
+
+</div>
+<div id="hint">← → to move</div>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')], stage = document.getElementById('stage');
+  slides.forEach((s, i) => s.insertAdjacentHTML('beforeend', `<div class="foot"><b>Fraud Red Team</b><span>${i + 1} / ${slides.length}</span></div>`));
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cur = -1;
+
+  function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `translate(-50%, -50%) scale(${k})`; }
+  function countUp(el) { // contatore euro, parte quando le barre sono salite
+    const to = +el.dataset.to; if (reduce) return el.textContent = to.toLocaleString('en-US');
+    el.textContent = '0'; const t0 = performance.now() + 900, D = 4600;
+    const tick = now => { const f = Math.min(1, Math.max(0, (now - t0) / D)); el.textContent = Math.round(to * (1 - Math.pow(1 - f, 3))).toLocaleString('en-US'); if (f < 1 && slides[cur].contains(el)) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+  function go(n) {
+    n = Math.max(0, Math.min(slides.length - 1, n)); if (n === cur) return;
+    slides[cur]?.classList.remove('on'); cur = n;
+    const s = slides[cur]; void s.offsetWidth; s.classList.add('on');
+    s.querySelectorAll('[data-to]').forEach(countUp);
+    history.replaceState(null, '', '#' + (cur + 1));
+  }
+  addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+    if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+    if (e.key === 'Home') go(0); if (e.key === 'End') go(slides.length - 1);
+    if (e.key === 'f') document.documentElement.requestFullscreen?.();
+  });
+  addEventListener('click', e => go(cur + (e.clientX < innerWidth / 3 ? -1 : 1)));
+  addEventListener('resize', fit);
+  addEventListener('hashchange', () => go((parseInt(location.hash.slice(1)) || 1) - 1));
+  fit(); go((parseInt(location.hash.slice(1)) || 1) - 1);
+
+  // scintille viola che salgono lungo il fascio (solo a schermo, non nel PDF)
+  (() => {
+    if (reduce) return;
+    const c = document.getElementById('fx'), x = c.getContext('2d'); let W, H, P;
+    const size = () => { W = c.width = innerWidth * devicePixelRatio; H = c.height = innerHeight * devicePixelRatio; P = Array.from({ length: 180 }, () => ({ x: W * (.74 + (Math.random() - .5) * .16 * Math.random()), y: Math.random() * H, v: .2 + Math.random() * .8, r: Math.random() * 1.6 + .4, p: Math.random() * 6.28 })); };
+    size(); addEventListener('resize', size);
+    const draw = t => {
+      x.clearRect(0, 0, W, H);
+      for (const p of P) { p.y -= p.v * devicePixelRatio; if (p.y < 0) p.y = H;
+        x.globalAlpha = .25 + .45 * (.5 + .5 * Math.sin(t / 900 + p.p)); x.fillStyle = '#B9BEFF';
+        x.beginPath(); x.arc(p.x, p.y, p.r * devicePixelRatio, 0, 6.28); x.fill(); }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+  })();
+</script>
+</body>
+</html>

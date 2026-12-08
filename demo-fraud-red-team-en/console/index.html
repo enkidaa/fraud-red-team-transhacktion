@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fraud Red Team</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Restyle after the team's reference page: near-black stage, graphite hairlines,
+   Inter Tight + JetBrains Mono, Stripe blurple as the one accent, glow on what matters,
+   blur-to-sharp reveals. The flow map stays the hero. */
+:root{
+  --paper:#080809; --sheet:rgba(14,14,17,.88); --ink:#E8E8E6; --ink2:#9A9B97; --ink3:#70716D; --rule:#2B2C2C;
+  --fraud:#F1EEFF; --fraud-soft:rgba(241,238,255,.12); --honest:#8B8C88; --stripe:#635BFF; --obp:#C9CEFF; --stop:#3E3F42; --ok:#A9B2FF;
+  --sans:'Inter Tight',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace; --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+main,.bar,footer{position:relative;z-index:1}
+.mono{font-family:var(--mono);font-feature-settings:"tnum"}
+a{color:inherit}
+button,select{font:inherit;color:inherit}
+.wrap{max-width:1440px;margin:0 auto;padding:0 48px}
+.kick{font:12px var(--mono);color:var(--ink3);letter-spacing:.06em;margin-bottom:14px}
+
+.bar{position:sticky;top:0;z-index:5;background:rgba(8,8,9,.78);backdrop-filter:blur(14px);border-bottom:1px solid rgba(43,44,44,.7)}
+.bar .wrap{display:flex;align-items:center;gap:18px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font:500 14px var(--mono);margin-right:auto}
+.brand svg{width:22px;height:22px}
+.ctl{display:flex;align-items:center;gap:8px;font:12px var(--mono);color:var(--ink3)}
+.ctl select{height:36px;border:1px solid var(--rule);background:#0E0E11;border-radius:9px;padding:0 10px;font:13px var(--sans);color:var(--ink)}
+.switch{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.switch input{appearance:none;width:34px;height:20px;border-radius:99px;background:var(--rule);position:relative;cursor:pointer;transition:background .2s}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#E8E8E6;transition:transform .2s var(--ease)}
+.switch input:checked{background:var(--stripe);box-shadow:0 0 16px rgba(99,91,255,.6)}
+.switch input:checked::after{transform:translateX(14px)}
+.go{height:40px;padding:0 20px;border:1px solid var(--ink);border-radius:10px;background:var(--ink);color:#080809;font:600 14px var(--sans);cursor:pointer;display:flex;align-items:center;gap:8px;transition:transform .16s var(--ease),box-shadow .2s}
+.go:hover{background:#fff;box-shadow:0 0 28px rgba(169,178,255,.45)}
+.go:active{transform:scale(.97)}
+.go[disabled]{opacity:.7;cursor:wait}
+:focus-visible{outline:2px solid var(--ok);outline-offset:3px}
+
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:end;padding:13vh 0 6vh}
+h1{font-size:clamp(46px,6.4vw,96px);line-height:.98;letter-spacing:-.035em;font-weight:500;margin:0;max-width:15ch}
+h1 .dim{color:var(--ink3)}
+.sub{color:var(--ink2);font-size:clamp(17px,1.4vw,20px);max-width:52ch;margin:24px 0 0;line-height:1.5}
+.runmeta{text-align:right;font:12px var(--mono);color:var(--ink3)}
+.runmeta .mono{color:var(--ink)}
+.runmeta select{margin-top:8px;height:34px;border:1px solid var(--rule);background:#0E0E11;border-radius:9px;padding:0 8px;font:12px var(--mono);max-width:380px}
+
+.map{position:relative;background:var(--sheet);border:1px solid var(--rule);border-radius:18px;overflow:hidden;box-shadow:0 40px 120px -40px rgba(99,91,255,.35)}
+.map svg{display:block;width:100%;height:540px}
+.colhead{position:absolute;top:18px;font:12px var(--mono);color:var(--ink3);letter-spacing:.04em}
+.legend{position:absolute;right:22px;bottom:16px;display:flex;gap:16px;font:12px var(--mono);color:var(--ink2)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.status{position:absolute;left:22px;bottom:16px;font:12px var(--mono);color:var(--ink2)}
+.node-label{font:500 13px var(--sans);fill:var(--ink)}
+.node-count{font:12px var(--mono);fill:var(--ink3)}
+
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--rule);border-radius:16px;background:var(--sheet);margin-top:24px}
+.kpi{padding:22px 24px}
+.kpi+.kpi{border-left:1px solid var(--rule)}
+.kpi .v{font:500 clamp(36px,3.6vw,56px) var(--sans);letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.kpi .l{font:12px var(--mono);color:var(--ink3);margin-top:10px}
+.kpi.f .v{color:var(--fraud);text-shadow:0 0 24px rgba(241,238,255,.35)}
+.kpi.s .v{color:var(--ok);text-shadow:0 0 24px rgba(169,178,255,.45)}
+.gate{display:inline-flex;align-items:center;gap:8px;margin-top:16px;font:500 13px var(--mono);padding:6px 12px;border-radius:8px;border:1px solid currentColor}
+.gate.ok{color:var(--obp)}
+.gate.ko{color:var(--fraud);background:var(--fraud-soft)}
+
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;margin-top:14vh}
+h2{font-size:clamp(28px,3vw,44px);letter-spacing:-.03em;font-weight:500;margin:0 0 8px;line-height:1.05}
+.h2sub{color:var(--ink2);font-size:15px;margin:0 0 20px;max-width:60ch}
+.ledger{background:var(--sheet);border:1px solid var(--rule);border-radius:16px;overflow:hidden}
+.ledger .scroll{max-height:540px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{position:sticky;top:0;background:#0E0E11;text-align:left;font:12px var(--mono);color:var(--ink3);padding:12px 14px;border-bottom:1px solid var(--rule)}
+td{padding:11px 14px;border-bottom:1px solid #1A1B1C;white-space:nowrap}
+tr.row{cursor:pointer;transition:background .16s}
+tr.row:hover td{background:rgba(255,255,255,.03)}
+tr.row.sel td{background:rgba(99,91,255,.12)}
+tr.new td{animation:flash 1.2s ease-out}
+@keyframes flash{from{background:rgba(169,178,255,.18)}}
+td.amt{text-align:right}
+.who{display:inline-flex;align-items:center;gap:8px}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.pill{display:inline-block;font:500 11.5px var(--mono);padding:2px 8px;border-radius:6px;border:1px solid currentColor}
+.p-ok{color:var(--ok)}
+.p-obp{color:var(--obp)}
+.p-stop{color:var(--ink3)}
+.p-pass{color:#15122A;background:var(--fraud);border-color:var(--fraud)}
+.idlink{color:var(--ok);text-decoration:none;font-size:12px}
+.idlink:hover{text-decoration:underline}
+.idobp{color:var(--obp);font-size:12px}
+
+.chain{background:var(--sheet);border:1px solid var(--rule);border-radius:16px;padding:24px}
+.step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:14px;position:relative;padding-bottom:20px}
+.step:last-child{padding-bottom:0}
+.step::before{content:"";position:absolute;left:13px;top:30px;bottom:2px;width:1px;background:var(--rule)}
+.step:last-child::before{display:none}
+.step .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:12px var(--mono);border:1px solid var(--rule);color:var(--ink2)}
+.step .t{font-weight:500;font-size:16px}
+.step .d{color:var(--ink2);font-size:14px;margin-top:3px}
+.step.hot .n{background:var(--fraud);border-color:var(--fraud);color:#15122A;box-shadow:0 0 18px rgba(241,238,255,.5)}
+.step.rail .n{background:var(--stripe);border-color:var(--stripe);color:#fff;box-shadow:0 0 18px rgba(99,91,255,.6)}
+.step.rail.obp .n{background:var(--obp);border-color:var(--obp);color:#062B27;box-shadow:0 0 18px rgba(201,206,255,.5)}
+.verdict{margin-top:20px;padding:14px 16px;border-radius:12px;font-size:15px;border:1px solid var(--rule)}
+.verdict.bad{background:var(--fraud-soft);border-color:rgba(241,238,255,.4);color:#FFD5DB}
+.verdict.good{color:var(--ink2)}
+.btn2{display:inline-flex;margin-top:14px;font:500 13px var(--mono);color:var(--ok);text-decoration:none}
+
+.section{margin-top:16vh}
+.findings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.fd{padding:24px;border:1px solid var(--rule);border-radius:16px;background:var(--sheet)}
+.sev{font:500 12px var(--mono);padding:2px 9px;border-radius:6px;margin-right:10px;border:1px solid currentColor}
+.sev.critical{background:var(--fraud);border-color:var(--fraud);color:#15122A}
+.sev.high{color:#FFB3A6}
+.sev.medium{color:#E8E8E6}
+.sev.low{color:var(--ink3)}
+.fd h3{font:500 20px var(--sans);letter-spacing:-.01em;margin:14px 0 8px}
+.fd p{margin:0;color:var(--ink2);font-size:14.5px}
+.fd .imp{font:500 14px var(--mono);color:var(--fraud)}
+.rule{margin-top:12px;font:12px/1.55 var(--mono);background:#0B0B12;border:1px solid rgba(99,91,255,.35);color:#D9DCFF;padding:10px 12px;border-radius:10px;white-space:pre-wrap;word-break:break-word}
+.rule.obp{background:#07120F;border-color:rgba(201,206,255,.35);color:#C9F5EC}
+.rule b{display:block;font:500 11px var(--mono);color:var(--ok);margin-bottom:4px;letter-spacing:.04em}
+.rule.obp b{color:var(--obp)}
+
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.cmp-pick{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.cmp-pick select{height:36px;border:1px solid var(--rule);background:#0E0E11;border-radius:9px;padding:0 10px;font:12px var(--mono);max-width:100%}
+.bars{background:var(--sheet);border:1px solid var(--rule);border-radius:16px;padding:24px}
+.brow{display:grid;grid-template-columns:160px minmax(0,1fr) 70px;gap:12px;align-items:center;margin:9px 0;font-size:13.5px}
+.brow .track{height:12px;background:#17181A;border-radius:99px;overflow:hidden}
+.brow .fill{height:100%;border-radius:99px;transition:width .9s var(--ease)}
+.brow .val{text-align:right;font:12.5px var(--mono)}
+.gaps{font-size:14px}
+.gaps h2{font-size:22px}
+.gaps li{margin:8px 0;color:var(--ink2)}
+footer{margin:16vh 0 0;color:var(--ink3);font:12px var(--mono);border-top:1px solid var(--rule);padding:22px 48px;background:var(--paper)}
+
+.rv{opacity:0;filter:blur(8px);transform:translateY(14px);transition:opacity .6s var(--ease),filter .6s var(--ease),transform .6s var(--ease)}
+.rv.in{opacity:1;filter:none;transform:none}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#080809;padding:12px 18px;border-radius:10px;font-weight:500;font-size:14px;display:none;z-index:9;box-shadow:0 0 40px rgba(169,178,255,.4)}
+.spin{width:14px;height:14px;border:2px solid rgba(8,8,9,.25);border-top-color:#080809;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:1000px){.two,.cmp,.findings{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3){border-left:0}.hero{grid-template-columns:minmax(0,1fr)}.runmeta{text-align:left}.wrap{padding:0 18px}.bar .wrap{flex-wrap:wrap;height:auto;padding:10px 18px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;filter:none;transform:none}}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="bar"><div class="wrap">
+  <div class="brand"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 2 3 6v7c0 6 4.3 9.7 10 11 5.7-1.3 10-5 10-11V6L13 2Z" fill="none" stroke="#A9B2FF" stroke-width="1.5"/><path d="M8 13.5h10M13 8.5v10" stroke="#F1EEFF" stroke-width="2.4" stroke-linecap="round"/></svg>Fraud Red Team</div>
+  <label class="ctl">Scenario <select id="scen"></select></label>
+  <label class="ctl">Rules <select id="rules"></select></label>
+  <label class="ctl switch"><input type="checkbox" id="live">Settle on Stripe and OBP</label>
+  <button class="go" id="go">Launch attack</button>
+</div></div>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <div class="kick rv">| FRAUD RED TEAM · CONSOLE |</div>
+      <h1 class="rv">We attack your fraud system <span class="dim">before fraudsters do.</span></h1>
+      <p class="sub rv">Simulated fraudsters and honest customers pay against the fraud engine. Every approved payment is settled with a real API call: cards on Stripe test mode, bank transfers on the Open Bank Project sandbox.</p>
+    </div>
+    <div class="runmeta"><div id="runinfo">No run open</div><select id="runpick" aria-label="Open a run"></select></div>
+  </section>
+
+  <section class="map" aria-label="Map of the payment flow">
+    <span class="colhead" style="left:22px">Who pays</span>
+    <span class="colhead" style="left:50%;transform:translateX(-50%)">What the fraud engine decides</span>
+    <span class="colhead" style="right:22px">Where the money goes</span>
+    <svg id="flow" role="img" aria-label="Payment flow of the run"></svg>
+    <div class="status" id="status"></div>
+    <div class="legend"><span><i style="background:var(--fraud)"></i>fraudster</span><span><i style="background:var(--honest)"></i>honest customer</span><span><i style="background:var(--stripe)"></i>Stripe</span><span><i style="background:var(--obp)"></i>Open Bank Project</span></div>
+  </section>
+
+  <section class="kpis" id="kpis"></section>
+  <div id="gate"></div>
+
+  <section class="two">
+    <div>
+      <div class="kick">| LEDGER |</div><h2>Payment ledger</h2>
+      <p class="h2sub">Each row is a payment of the run. The IDs are the ones returned by the Stripe and Open Bank Project APIs. Click a row to follow it.</p>
+      <div class="ledger"><div class="scroll"><table>
+        <thead><tr><th>Simulated time</th><th>Who pays</th><th style="text-align:right">Amount</th><th>Decision</th><th>Outcome</th><th>Real API ID</th></tr></thead>
+        <tbody id="ledger"></tbody></table></div></div>
+    </div>
+    <div>
+      <div class="kick">| CHAIN |</div><h2>How it was decided</h2>
+      <p class="h2sub">The full chain of one payment, from the fraudster to the bank.</p>
+      <div class="chain" id="chain"></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="kick rv">| WEAK SPOTS |</div><h2 class="rv">The weak spots the Red Team found</h2>
+    <p class="h2sub">Each weak spot has exact conditions, proof and a fix already written as a Stripe Radar rule and an Open Bank Project control.</p>
+    <div class="findings" id="findings"></div>
+  </section>
+
+  <section class="section">
+    <div class="kick rv">| BEFORE AND AFTER |</div><h2 class="rv">Before and after the fixes</h2>
+    <p class="h2sub">Same attack, same seed, different rules. Fraud stopped and good customers blocked are measured together.</p>
+    <div class="cmp-pick"><select id="ca" aria-label="Run before"></select><select id="cb" aria-label="Run after"></select></div>
+    <div class="cmp"><div class="bars" id="bars"></div><div class="bars gaps" id="gaps"></div></div>
+  </section>
+
+  <footer>Real Stripe and Open Bank Project APIs, in test mode and sandbox: no real money. Test cards, fictitious BINs, simulated identities, live keys refused by the code.</footer>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=m=>((m||0)/100).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const pct=x=>x==null?'n/a':(x*100).toLocaleString('it-IT',{maximumFractionDigits:1})+'%';
+const DEC={approve:'Approves',challenge_3ds:'Asks for 3DS',review:'Manual review',decline:'Declines'};
+const FIN={approved:'settled',declined:'declined',challenge_failed:'3DS failed',held_for_review:'held for review',issuer_declined:'declined by the issuer'};
+const NAME={card_testing:'Card testing',velocity_abuse:'Velocity abuse',geo_mismatch:'Geo mismatch',low_and_slow:'Low and slow',bin_enumeration:'BIN enumeration',synthetic_identity:'Synthetic identities',adaptive_bandit:'Adaptive attacker',adaptive_llm:'Claude attacker',agent_prompt_injection:'Tricked AI assistant',agent_mandate_drift:'AI assistant past its mandate',rogue_ai_agent:'Hijacked AI agent',checkout_bot:'Bot posing as a person',benign_ai_shopper:'Honest AI assistant',benign_regular:'Regular customer',benign_traveler:'Traveller',benign_new_customer:'New customer',benign_family:'Family',benign_big_spender:'Big spender'};
+const nm=t=>NAME[t]||t;
+const dest=t=>t.final_status==='approved'?(t.method==='bank_transfer'?'obp':'stripe'):(t.final_status==='issuer_declined'?'stripe':'stop');
+const DEST={stripe:'Stripe · cards',obp:'Open Bank Project · transfers',stop:'Stopped'};
+const DCOL={stripe:'#635BFF',obp:'#C9CEFF',stop:'#3E3F42'};
+const stripeUrl=id=>'https://dashboard.stripe.com/test/payments/'+encodeURIComponent(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur=null,runsList=[],selected=null,anim=0;
+
+const toast=(msg,ms=3500)=>{const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._h);if(ms)t._h=setTimeout(()=>t.style.display='none',ms)};
+async function api(p,o){const r=await fetch(p,o);if(!r.ok)throw new Error(await r.text());return r.json()}
+
+/* ---------- flow map ---------- */
+let geo=null;
+function layout(tx){
+  const svg=$('flow'),W=svg.clientWidth,H=svg.clientHeight,top=52,bot=48,gap=7,nw=12;
+  const agents=[...new Set(tx.map(t=>t.agent_type))].sort((a,b)=>{const fa=tx.find(t=>t.agent_type===a).is_fraud,fb=tx.find(t=>t.agent_type===b).is_fraud;return fb-fa||a.localeCompare(b)});
+  const decs=['approve','challenge_3ds','review','decline'].filter(d=>tx.some(t=>t.decision===d));
+  const dests=['stripe','obp','stop'].filter(d=>tx.some(t=>dest(t)===d));
+  const cols=[{keys:agents,x:220,val:k=>tx.filter(t=>t.agent_type===k).length},{keys:decs,x:W/2,val:k=>tx.filter(t=>t.decision===k).length},{keys:dests,x:W-260,val:k=>tx.filter(t=>dest(t)===k).length}];
+  const n=tx.length,nodes={};
+  cols.forEach((c,ci)=>{const avail=H-top-bot-gap*(c.keys.length-1),s=avail/n;let y=top;c.keys.forEach(k=>{const h=Math.max(3,c.val(k)*s);nodes[ci+':'+k]={x:c.x,y,h,k,ci,v:c.val(k),off:0,offIn:0};y+=h+gap})});
+  const links=[];const L1={},L2={};
+  tx.forEach(t=>{const a='0:'+t.agent_type,d='1:'+t.decision,e='2:'+dest(t);L1[a+'|'+d]=(L1[a+'|'+d]||0)+1;L2[d+'|'+e]=(L2[d+'|'+e]||0)+1});
+  const mk=(L,col)=>Object.entries(L).sort((p,q)=>nodes[p[0].split('|')[0]].y-nodes[q[0].split('|')[0]].y||nodes[p[0].split('|')[1]].y-nodes[q[0].split('|')[1]].y).forEach(([key,v])=>{const [s,d]=key.split('|'),S=nodes[s],D=nodes[d],w=v*(S.h/S.v);const y0=S.y+S.off+w/2,y1=D.y+D.offIn+w/2;S.off+=w;D.offIn+=w;links.push({s,d,v,w,y0,y1,x0:S.x+nw/2,x1:D.x-nw/2,col:col(s,d)})});
+  mk(L1,(s)=>tx.find(t=>t.agent_type===nodes[s].k).is_fraud?'#F1EEFF':'#8B8C88');
+  mk(L2,(s,d)=>DCOL[nodes[d].k]);
+  geo={W,H,nodes,links,nw};
+}
+const bez=(x0,y0,x1,y1)=>{const m=(x0+x1)/2;return `M${x0},${y0} C${m},${y0} ${m},${y1} ${x1},${y1}`};
+function drawFlow(counts){
+  if(!cur||!geo)return;const {nodes,links,nw}=geo;const svg=$('flow');
+  let h='<g id="links">';
+  for(const l of links)h+=`<path d="${bez(l.x0,l.y0,l.x1,l.y1)}" stroke="${l.col}" stroke-opacity=".22" stroke-width="${Math.max(1,l.w).toFixed(1)}" fill="none"/>`;
+  h+='</g><g>';
+  for(const id in nodes){const n=nodes[id];const fraud=n.ci===0&&cur.tx.find(t=>t.agent_type===n.k).is_fraud;
+    const col=n.ci===0?(fraud?'#F1EEFF':'#8B8C88'):n.ci===2?DCOL[n.k]:'#E8E8E6';
+    const lab=n.ci===0?nm(n.k):n.ci===1?DEC[n.k]:DEST[n.k];const c=counts?counts[id]||0:n.v;
+    h+=`<rect x="${n.x-nw/2}" y="${n.y}" width="${nw}" height="${n.h}" rx="3" fill="${col}"/>`;
+    const tx_=n.ci===0?n.x-nw/2-10:n.x+nw/2+10,anc=n.ci===0?'end':'start',cy=n.y+n.h/2+4;
+    h+=`<text class="node-label" x="${tx_}" y="${cy}" text-anchor="${anc}">${esc(lab)} <tspan class="node-count" id="c-${id.replace(':','_')}">${c}</tspan></text>`}
+  h+='</g><g id="dots"></g>';svg.innerHTML=h;
+}
+function pathFor(t){const a='0:'+t.agent_type,d='1:'+t.decision,e='2:'+dest(t);const l1=geo.links.find(l=>l.s===a&&l.d===d),l2=geo.links.find(l=>l.s===d&&l.d===e);return[l1,l2]}
+function point(l,u){const m=(l.x0+l.x1)/2,x=(1-u)**3*l.x0+3*(1-u)**2*u*m+3*(1-u)*u*u*m+u**3*l.x1,y=(1-u)**3*l.y0+3*(1-u)**2*u*l.y0+3*(1-u)*u*u*l.y1+u**3*l.y1;return[x,y]}
+
+/* ---------- replay ---------- */
+function replay(){
+  const my=++anim,tx=cur.tx,counts={},g=$('dots');let i=0,live=[],last=0,spawn=0;
+  const tb=$('ledger');tb.innerHTML='';const acc=[];
+  drawFlow(counts);const dots=$('dots');
+  if(reduce){tx.forEach(t=>arrive(t,counts,acc));finishReplay(acc);return}
+  const per=Math.max(25,Math.min(120,9000/tx.length));
+  const step=ts=>{if(my!==anim)return;const dt=last?ts-last:16;last=ts;spawn+=dt;
+    while(i<tx.length&&spawn>per){spawn-=per;const t=tx[i++];const [l1,l2]=pathFor(t);const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('r',t.is_fraud?4.5:3.5);c.setAttribute('style','filter:drop-shadow(0 0 6px currentColor)');c.setAttribute('color',t.is_fraud?'#F1EEFF':'#A9B2FF');c.setAttribute('fill',t.is_fraud?'#F1EEFF':'#8B8C88');dots.appendChild(c);live.push({t,l1,l2,u:0,c})}
+    for(const p of live){p.u+=dt/1300;const seg=p.u<.5?p.l1:p.l2,uu=p.u<.5?p.u*2:(p.u-.5)*2;const [x,y]=point(seg,Math.min(1,uu));p.c.setAttribute('cx',x);p.c.setAttribute('cy',y);
+      if(p.u>=.5&&!p.mid){p.mid=1;if(p.l2)p.c.setAttribute('fill',DCOL[geo.nodes[p.l2.d].k])}
+      if(p.u>=1&&!p.done){p.done=1;arrive(p.t,counts,acc);p.c.remove()}}
+    live=live.filter(p=>!p.done);
+    $('status').textContent=`Payment ${Math.min(i,tx.length)} of ${tx.length}`;
+    if(i<tx.length||live.length)requestAnimationFrame(step);else finishReplay(acc)};
+  requestAnimationFrame(step);
+}
+function arrive(t,counts,acc){
+  for(const k of ['0:'+t.agent_type,'1:'+t.decision,'2:'+dest(t)]){counts[k]=(counts[k]||0)+1;const el=document.getElementById('c-'+k.replace(':','_'));if(el)el.textContent=counts[k]}
+  acc.push(t);kpis(acc);const tb=$('ledger');tb.insertAdjacentHTML('afterbegin',rowHtml(t,true));if(tb.children.length>60)tb.lastElementChild.remove();
+}
+function finishReplay(acc){$('status').textContent=`${acc.length} payments · run complete`;drawFlow();ledger();}
+
+/* ---------- panels ---------- */
+function kpis(tx){
+  const f=tx.filter(t=>t.is_fraud),h=tx.filter(t=>!t.is_fraud),stop=f.filter(t=>t.final_status!=='approved'),pass=f.filter(t=>t.final_status==='approved');
+  const blk=h.filter(t=>['declined','held_for_review','challenge_failed'].includes(t.final_status)),live=tx.filter(t=>t.settlement_live);
+  $('kpis').innerHTML=`<div class="kpi"><div class="v">${f.length?pct(stop.length/f.length):'n/a'}</div><div class="l">fraud stopped out of ${f.length}</div></div>
+  <div class="kpi f"><div class="v">${eur(pass.reduce((s,t)=>s+(t.amount_minor||0),0))}</div><div class="l">lost to ${pass.length} frauds that got through</div></div>
+  <div class="kpi"><div class="v">${h.length?pct(blk.length/h.length):'n/a'}</div><div class="l">good customers blocked or stopped</div></div>
+  <div class="kpi s"><div class="v">${live.length}</div><div class="l">real API calls to Stripe and OBP</div></div>`;
+}
+function idCell(t){if(!t.settlement_live||!t.settlement_ref)return '<span style="color:var(--ink3)">simulated</span>';
+  return t.settlement_rail==='stripe'?`<a class="idlink mono" href="${stripeUrl(t.settlement_ref)}" target="_blank" rel="noopener">${esc(t.settlement_ref)}</a>`:`<span class="idobp mono">${esc(t.settlement_ref)}</span>`}
+function outPill(t){if(t.is_fraud&&t.final_status==='approved')return '<span class="pill p-pass">fraud got through</span>';
+  if(t.final_status==='approved')return `<span class="pill ${dest(t)==='obp'?'p-obp':'p-ok'}">${dest(t)==='obp'?'OBP transfer':'paid on Stripe'}</span>`;
+  return `<span class="pill p-stop">${esc(FIN[t.final_status]||t.final_status)}</span>`}
+function rowHtml(t,isNew){return `<tr class="row${isNew?' new':''}${selected===t.payment_id?' sel':''}" data-p="${esc(t.payment_id)}"><td class="mono">${esc((t.sim_ts||'').slice(5,16).replace('T',' '))}</td><td><span class="who"><span class="dot" style="background:${t.is_fraud?'var(--fraud)':'var(--honest)'}"></span>${esc(nm(t.agent_type))}</span></td><td class="amt mono">${eur(t.amount_minor)}</td><td>${esc(DEC[t.decision]||t.decision)}</td><td>${outPill(t)}</td><td>${idCell(t)}</td></tr>`}
+function ledger(){const tx=[...cur.tx].sort((a,b)=>(b.settlement_live-a.settlement_live)||b.seq-a.seq);$('ledger').innerHTML=tx.map(t=>rowHtml(t)).join('')}
+function chain(t){
+  if(!t){$('chain').innerHTML='<p class="h2sub">Select a payment in the ledger.</p>';return}
+  const d=dest(t),pass=t.is_fraud&&t.final_status==='approved';
+  const pay=t.method==='card'?`card ${esc(t.card_bin||'')}…${esc(t.card_last4||'')} issued in ${esc(t.card_country||'?')}`:'bank transfer';
+  const rail=d==='stripe'?'Stripe, test mode':d==='obp'?'Open Bank Project, sandbox':'none: the payment does not go out';
+  $('chain').innerHTML=`
+  <div class="step${t.is_fraud?' hot':''}"><div class="n">1</div><div><div class="t">${t.is_fraud?'Fraudster':'Honest customer'}: ${esc(nm(t.agent_type))}</div><div class="d mono">${esc(t.agent_id)}</div></div></div>
+  <div class="step"><div class="n">2</div><div><div class="t">Pays ${eur(t.amount_minor)}</div><div class="d">${pay}, IP ${esc(t.ip||'?')} in ${esc(t.ip_country||'?')}, shipping to ${esc(t.shipping_country||'?')}, device ${esc(t.device_ref||'?')}</div></div></div>
+  <div class="step"><div class="n">3</div><div><div class="t">The fraud engine decides: ${esc(DEC[t.decision]||t.decision)}</div><div class="d">Rule that fired: <span class="mono">${esc(t.reason_code||'none')}</span>${t.decision==='challenge_3ds'?`, 3DS ${t.three_ds_passed?'passed':'failed'}`:''}</div></div></div>
+  <div class="step rail${d==='obp'?' obp':''}"><div class="n">4</div><div><div class="t">Settlement: ${rail}</div><div class="d">${t.settlement_live?'Real API call. ID: '+idCell(t):(d==='stop'?'No call.':'Simulated in this run.')}</div></div></div>
+  <div class="step"><div class="n">5</div><div><div class="t">Outcome: ${esc(FIN[t.final_status]||t.final_status)}</div></div></div>
+  <div class="verdict ${pass?'bad':'good'}">${pass?'Fraud got through. The Red Team records it as proof of a weak spot and proposes the fix.':t.is_fraud?'Fraud stopped by the fraud engine.':(t.final_status==='approved'?'Honest customer served with no friction.':'Honest customer blocked: that is a lost sale, and the report counts it.')}</div>
+  ${t.settlement_live&&t.settlement_rail==='stripe'?`<a class="btn2" href="${stripeUrl(t.settlement_ref)}" target="_blank" rel="noopener">Open in the Stripe dashboard</a>`:''}`;
+}
+function findings(){
+  const fs=cur.report.findings||[];const order={critical:0,high:1,medium:2,low:3};
+  $('findings').innerHTML=fs.slice().sort((a,b)=>order[a.severity]-order[b.severity]||(b.impact_minor||0)-(a.impact_minor||0)).slice(0,6).map(f=>`
+  <article class="fd"><span class="sev ${esc(f.severity)}">${esc({critical:'critical',high:'high',medium:'medium',low:'low'}[f.severity]||f.severity)}</span><span class="imp">${eur(f.impact_minor)}</span>
+  <h3>${esc(f.title)} · ${esc(nm(f.scenario))}</h3><p>${esc(f.countermeasure)}</p>
+  ${f.radar_rule?`<div class="rule"><b>Stripe Radar rule</b>${esc(f.radar_rule)}</div>`:''}
+  ${f.obp_control?`<div class="rule obp"><b>Open Bank Project control</b>${esc(f.obp_control)}</div>`:''}</article>`).join('')||'<p class="h2sub">No weak spot in this run.</p>';
+}
+function gate(){const r=cur.report;$('gate').innerHTML=r.expectations_passed===false?`<span class="gate ko">Regression test failed, release blocked: ${esc((r.expectation_failures||[]).join('; '))}</span>`:`<span class="gate ok">Regression test passed</span>`}
+function runLabel(r){return `${r.run_id.slice(9,15)} · ${r.scenario} · ${r.rules} · ${pct(r.detection)}${r.live?' · '+r.live+' live':''}`}
+async function compare(){
+  const a=$('ca').value,b=$('cb').value;if(!a||!b)return;
+  const [A,B]=await Promise.all([api('/api/run/'+a),api('/api/run/'+b)]);const ma=A.report.metrics_overall,mb=B.report.metrics_overall;
+  const bar=(lab,va,vb,col)=>`<div class="brow"><span>${lab}</span><div class="track"><div class="fill" style="width:${(va*100).toFixed(1)}%;background:${col};opacity:.35"></div></div><span class="val">${pct(va)}</span></div><div class="brow"><span></span><div class="track"><div class="fill" style="width:${(vb*100).toFixed(1)}%;background:${col}"></div></div><span class="val">${pct(vb)}</span></div>`;
+  const sa={},sb={};A.report.metrics_by_scenario.forEach(m=>sa[m.scope]=m);B.report.metrics_by_scenario.forEach(m=>sb[m.scope]=m);
+  let h=`<p class="h2sub" style="margin-bottom:6px">Light = before, solid = after</p>`+bar('Fraud stopped',ma.detection_rate||0,mb.detection_rate||0,'#E8E8E6')+bar('Good customers blocked',ma.false_positive_rate||0,mb.false_positive_rate||0,'#F1EEFF');
+  for(const k of Object.keys(sb)){const x=sa[k],y=sb[k];if(!x||!y.n_fraud)continue;h+=bar(esc(nm(k)),x.detection_rate||0,y.detection_rate||0,'#A9B2FF')}
+  $('bars').innerHTML=h;
+  const ka=new Set(A.report.findings.map(f=>f.finding_key)),kb=new Set(B.report.findings.map(f=>f.finding_key));
+  const closed=A.report.findings.filter(f=>!kb.has(f.finding_key)),opened=B.report.findings.filter(f=>!ka.has(f.finding_key)),kept=B.report.findings.filter(f=>ka.has(f.finding_key));
+  $('gaps').innerHTML=`<h2 style="font-size:18px">${closed.length} weak spots closed, ${opened.length} new, ${kept.length} still open</h2>
+  <p class="h2sub">Simulated loss from ${eur(ma.simulated_loss_minor)} to ${eur(mb.simulated_loss_minor)}. ${B.report.expectations_passed===false?'<b style="color:#F1EEFF">Release blocked by the regression test.</b>':'Regression test passed.'}</p>
+  <ul>${closed.slice(0,6).map(f=>`<li>Closed: ${esc(f.title)} (${esc(nm(f.scenario))})</li>`).join('')}${kept.filter(f=>f.severity==='critical').slice(0,3).map(f=>`<li style="color:#F1EEFF">Still open: ${esc(f.title)} (${esc(nm(f.scenario))})</li>`).join('')}</ul>`;
+}
+
+/* ---------- loading ---------- */
+async function openRun(id,animate){
+  cur=await api('/api/run/'+id);const r=cur.report.run;
+  $('runinfo').innerHTML=`Run <span class="mono">${esc(id)}</span><br>scenario ${esc(r.scenario_id)}, seed ${esc(r.seed)}, rules ${esc((r.rules||{}).name||'?')}`;
+  $('runpick').value=id;
+  const best=cur.tx.find(t=>t.is_fraud&&t.final_status==='approved'&&t.settlement_live)||cur.tx.find(t=>t.is_fraud&&t.final_status==='approved')||cur.tx[0];
+  selected=best&&best.payment_id;chain(best);
+  layout(cur.tx);findings();gate();
+  if(animate)replay();else{drawFlow();kpis(cur.tx);ledger();$('status').textContent=`${cur.tx.length} payments`}
+}
+async function loadRuns(){runsList=await api('/api/runs');const opts=runsList.map(r=>`<option value="${esc(r.run_id)}">${esc(runLabel(r))}</option>`).join('');
+  $('runpick').innerHTML=opts;$('ca').innerHTML=opts;$('cb').innerHTML=opts;
+  const base=runsList.find(r=>r.scenario==='demo'&&r.rules==='baseline'),hard=runsList.find(r=>r.scenario==='demo'&&r.rules==='hardened');
+  if(base)$('ca').value=base.run_id;else if(runsList[1])$('ca').value=runsList[1].run_id;
+  if(hard)$('cb').value=hard.run_id;else if(runsList[0])$('cb').value=runsList[0].run_id;}
+async function init(){
+  const o=await api('/api/options');
+  $('scen').innerHTML=o.scenarios.map(s=>`<option>${esc(s)}</option>`).join('');$('rules').innerHTML=o.rules.map(s=>`<option>${esc(s)}</option>`).join('');
+  $('scen').value=o.scenarios.includes('live-demo.yaml')?'live-demo.yaml':o.scenarios[0];$('live').checked=$('scen').value==='live-demo.yaml';
+  await loadRuns();compare();
+  const first=runsList.find(r=>r.live>0)||runsList[0];if(first)openRun(first.run_id,false);
+}
+$('scen').addEventListener('change',()=>{$('live').checked=$('scen').value==='live-demo.yaml'});
+$('runpick').addEventListener('change',e=>openRun(e.target.value,true));
+$('ca').addEventListener('change',compare);$('cb').addEventListener('change',compare);
+$('ledger').addEventListener('click',e=>{const tr=e.target.closest('tr.row');if(!tr||e.target.closest('a'))return;selected=tr.dataset.p;document.querySelectorAll('tr.row.sel').forEach(x=>x.classList.remove('sel'));tr.classList.add('sel');chain(cur.tx.find(t=>t.payment_id===selected))});
+$('go').addEventListener('click',async()=>{
+  const b=$('go');b.disabled=true;b.innerHTML='<span class="spin"></span>The Red Team is attacking…';
+  toast($('live').checked?'Attack running, approved payments go to Stripe and OBP…':'Attack running…',0);
+  try{const r=await api('/api/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenario:$('scen').value,rules:$('rules').value,live:$('live').checked})});
+    await loadRuns();compare();toast('Run '+r.run_id+' completato');await openRun(r.run_id,true);window.scrollTo({top:$('flow').getBoundingClientRect().top+scrollY-90,behavior:'smooth'})}
+  catch(err){toast('The run did not start: '+String(err.message).slice(0,180),8000)}
+  finally{b.disabled=false;b.textContent='Launch attack'}});
+
+/* ---------- ambience ---------- */
+(()=>{const c=$('bg'),x=c.getContext('2d');let w,h,t=0;const fit=()=>{w=c.width=innerWidth*devicePixelRatio;h=c.height=innerHeight*devicePixelRatio};fit();addEventListener('resize',fit);
+ const blobs=[{c:'99,91,255',r:.55,sx:.00011,sy:.00007,ox:.25,oy:.15},{c:'42,34,117',r:.7,sx:.00007,sy:.00012,ox:.8,oy:.4},{c:'255,93,115',r:.35,sx:.00013,sy:.00009,ox:.6,oy:.9}];
+ const draw=ts=>{x.clearRect(0,0,w,h);for(const b of blobs){const px=(b.ox+.12*Math.sin(ts*b.sx*6))*w,py=(b.oy+.1*Math.cos(ts*b.sy*6))*h,R=b.r*Math.max(w,h);const g=x.createRadialGradient(px,py,0,px,py,R);g.addColorStop(0,`rgba(${b.c},.16)`);g.addColorStop(1,`rgba(${b.c},0)`);x.fillStyle=g;x.fillRect(0,0,w,h)}if(!reduce)requestAnimationFrame(draw)};requestAnimationFrame(draw)})();
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+new ResizeObserver(()=>{if(cur){layout(cur.tx);drawFlow()}}).observe($('flow'));
+init().catch(e=>toast('Error: '+e.message,8000));
+}
+</script>
+</body>
+</html>

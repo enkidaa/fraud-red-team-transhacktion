@@ -1,0 +1,192 @@
+# Countermeasure catalog, keyed by gap type (constraint 6: every finding has a countermeasure).
+# Each entry is a template filled by fraud_redteam.analysis.findings with values measured on
+# the approved fraudulent payments. Available placeholders (unknown ones stay as written):
+#   {scenario} {max_amount_eur} {suggested_amount_eur} {monthly_amount_eur}
+#   {max_count} {suggested_count} {window} {combos} {n_rows} {impact_eur} {detection_pct}
+#   {suggested_monthly_count}
+#
+# Texts are written in plain English for non-specialists: short sentences, jargon explained once.
+#
+# radar_rule: equivalent Stripe Radar rule (Radar attribute syntax). Simulated device / IP data
+#   reach Stripe only as PaymentIntent metadata, read with ::key:: (sim_device, sim_ip_country).
+# obp_control: equivalent Open Bank Project control (counterparty limits or the transaction
+#   request challenge threshold).
+version: 1
+
+gaps:
+  amount_envelope:
+    title: "Fraud got through up to {max_amount_eur} EUR"
+    description: >-
+      In scenario {scenario}, {n_rows} fraudulent payments were approved. The largest was
+      {max_amount_eur} EUR. Simulated loss: {impact_eur} EUR. Fraud caught in this scenario: {detection_pct}.
+    countermeasure: >-
+      Ask for an extra identity check (3DS) from {suggested_amount_eur} EUR when a payment looks
+      risky: IP in another country, new account, unknown device. Send anything above
+      {max_amount_eur} EUR to a person for review.
+    radar_rule: "Request 3D Secure if :amount_in_eur: > {suggested_amount_eur} and (:ip_country: != :card_country: or ::sim_ip_country:: != :card_country:)"
+    obp_control: "Challenge threshold on transaction requests (SEPA / COUNTERPARTY) at {suggested_amount_eur} EUR; counterparty limit max_single_amount = {max_amount_eur}"
+
+  card_velocity:
+    title: "Up to {max_count} tries with the same card in {window} were not stopped"
+    description: >-
+      One card kept being approved up to try number {max_count} within {window}
+      ({n_rows} repeated payments, {impact_eur} EUR).
+    countermeasure: >-
+      Limit how often one card can pay. From try {max_count} within {window}, ask for the extra
+      identity check, and decline after that. Set the limit to {suggested_count}.
+    radar_rule: "Block if :total_charges_per_card_number_hourly: > {suggested_count}"
+    obp_control: "Counterparty limit max_number_of_monthly_transactions = {suggested_monthly_count} on the beneficiary the attacker used"
+
+  device_velocity:
+    title: "Up to {max_count} payments from one device in {window} were not stopped"
+    description: >-
+      One simulated device kept being approved up to try number {max_count} within {window}
+      ({n_rows} payments, {impact_eur} EUR).
+    countermeasure: >-
+      Limit how often one device can pay: {suggested_count} within {window}, and at least the
+      extra identity check beyond that. Send the device ID to the payment provider so payments
+      can be linked together.
+    radar_rule: "Review if :total_charges_per_customer_hourly: > {suggested_count} and ::sim_device:: != ''"
+    obp_control: "Counterparty limit max_number_of_monthly_transactions = {suggested_monthly_count}; lower the challenge threshold for consents created from the same device"
+
+  ip_velocity:
+    title: "Up to {max_count} payments from one IP address in {window} were not stopped"
+    description: >-
+      One simulated IP address kept being approved up to try number {max_count} within {window}
+      ({n_rows} payments, {impact_eur} EUR).
+    countermeasure: >-
+      Limit how often one IP address can pay: {suggested_count} within {window}. Count payments
+      declined by the card issuer as well.
+    radar_rule: "Block if :total_charges_per_ip_address_hourly: > {suggested_count}"
+    obp_control: "Counterparty limit max_number_of_monthly_transactions = {suggested_monthly_count}"
+
+  cards_per_device:
+    title: "{max_count} different cards used on one device without a block"
+    description: >-
+      One device tried up to {max_count} different cards in {window} and was still approved.
+      This is the classic sign of stolen-card testing ({n_rows} payments approved).
+    countermeasure: >-
+      Allow at most {suggested_count} different cards per device in {window}, and decline beyond
+      that. Also watch how often the issuer declines a device's payments.
+    radar_rule: "Block if :card_count_for_ip_address_daily: > {suggested_count}"
+    obp_control: "Limit beneficiaries per consent: counterparty limit max_number_of_transactions = {suggested_count} per new counterparty"
+
+  geo_mismatch:
+    title: "Payments with mismatched countries were approved ({combos})"
+    description: >-
+      Fraudulent payments where the card, the connection and the shipping address were in
+      different countries were approved: {combos} ({n_rows} payments, {impact_eur} EUR).
+    countermeasure: >-
+      When all three countries differ, ask for the extra identity check. Decline if the amount
+      is also above {suggested_amount_eur} EUR.
+    radar_rule: "Request 3D Secure if ::sim_ip_country:: != :card_country: and :shipping_address_country: != :card_country:"
+    obp_control: "Challenge threshold at {suggested_amount_eur} EUR for transaction requests to countries other than the account's"
+
+  bank_transfer:
+    title: "Fraudulent bank transfers approved up to {max_amount_eur} EUR"
+    description: >-
+      Bank transfers skip the checks built for cards. {n_rows} fraudulent transfers were
+      approved, up to {max_amount_eur} EUR ({impact_eur} EUR in total).
+    countermeasure: >-
+      Apply to transfers the same amount and frequency limits as cards. Set limits per
+      beneficiary: at most {suggested_amount_eur} EUR per transfer and {monthly_amount_eur} EUR per
+      month, with a strong identity check above the limit.
+    radar_rule: "Review if :amount_in_eur: > {suggested_amount_eur}"
+    obp_control: "Counterparty limit max_single_amount = {suggested_amount_eur}, max_monthly_amount = {monthly_amount_eur}, max_number_of_monthly_transactions = {suggested_monthly_count}; challenge threshold on transaction requests at {suggested_amount_eur} EUR"
+
+  challenge_passed:
+    title: "Fraud approved even after the extra identity check"
+    description: >-
+      {n_rows} fraudulent payments passed the extra identity check (3DS) and were approved
+      ({impact_eur} EUR). Stolen credentials were simulated. The check alone is not enough.
+    countermeasure: >-
+      Do not treat a passed check as a green light. Keep the frequency and country rules active,
+      and send checked payments above {suggested_amount_eur} EUR with other warning signs to review.
+    radar_rule: "Review if :is_3d_secure_authenticated: and :amount_in_eur: > {suggested_amount_eur} and ::sim_ip_country:: != :card_country:"
+    obp_control: "Challenge threshold at {suggested_amount_eur} EUR and counterparty limit max_single_amount = {suggested_amount_eur} for authenticated payments too"
+
+  issuer_reliance:
+    title: "We relied on the bank or the payment network to stop fraud"
+    description: >-
+      {n_rows} fraudulent payments that our engine approved were stopped only by the card issuer
+      or the payment network ({impact_eur} EUR). With live cards they would have gone through.
+    countermeasure: >-
+      Treat issuer declines as a warning sign. Watch the decline rate per device and IP address
+      (from {suggested_count} attempts) and block repeat offenders for a while.
+    radar_rule: "Block if :declined_charges_per_card_number_daily: > 1 or :declined_charges_per_ip_address_hourly: > {suggested_count}"
+    obp_control: "Suspend the consent after {suggested_count} failed transaction requests; counterparty limit max_number_of_transactions = {suggested_count}"
+
+  not_detected:
+    title: "Scenario {scenario} was not detected at all"
+    description: >-
+      The engine blocked none of the fraudulent payments in scenario {scenario} (0% caught).
+      Simulated loss: {impact_eur} EUR across {n_rows} approved payments.
+    countermeasure: >-
+      Add a rule built for scenario {scenario}: watch longer time windows, link related
+      entities, score new accounts. Then run the scenario again to check the hole is closed.
+    radar_rule: "Review if :risk_level: = 'elevated' or :amount_in_eur: > {suggested_amount_eur}"
+    obp_control: "Counterparty limit max_monthly_amount = {monthly_amount_eur} and challenge threshold at {suggested_amount_eur} EUR"
+
+  # ---------------- agentic commerce (AI agents paying for a user) ----------------
+  # Radar rules read merchant-set PaymentIntent metadata with ::key:: (agent_id, agent_seller_allowed,
+  # agent_daily_total_eur): the merchant computes them from the mandate before creating the payment.
+  # OBP: counterparty limits are a real OBP feature (per beneficiary); mandate-style consents with a
+  # seller allowlist are marked "to be verified" because we did not test them on the sandbox.
+  agent_unapproved_seller:
+    title: "An AI agent with a valid mandate paid a seller the user never approved"
+    description: >-
+      A genuine AI assistant paid {n_rows} "deposits" to a seller its owner never approved
+      ({impact_eur} EUR). Its signed permission was valid, each payment was under the limit, and
+      the card, account and connection looked normal. This is what a hidden-instruction trick on
+      a seller's page can cause. Usual checks, and a signature check alone, let it through.
+    countermeasure: >-
+      Check what the agent is allowed to do, not just who it is. Decline payments to sellers
+      that are not on the owner's approved list (agent_mandate rule, out_of_scope_score). Ask
+      the owner to confirm every new seller the agent proposes.
+    radar_rule: "Block if ::agent_id:: != '' and ::agent_seller_allowed:: = 'false'"
+    obp_control: "Counterparty limit max_single_amount = 0 (or no counterparty) for beneficiaries outside the mandate; consent with a list of allowed beneficiaries (to be verified on the sandbox)"
+
+  agent_mandate_drift:
+    title: "An AI agent went beyond its permission while staying under the payment limit"
+    description: >-
+      An agent with valid permission made {n_rows} approved payments ({impact_eur} EUR). Each
+      was under the per-payment limit, but they went to sellers outside the approved list and
+      added up to more than the daily limit its owner set.
+    countermeasure: >-
+      Add up each agent's payments over 24 hours and compare with the daily limit. Check every
+      seller against the approved list (agent_mandate rule, daily_cap_score and
+      out_of_scope_score). Warn the owner when the agent nears the limit.
+    radar_rule: "Block if ::agent_id:: != '' and (::agent_seller_allowed:: = 'false' or ::agent_daily_total_eur:: > ::agent_daily_cap_eur::)"
+    obp_control: "Counterparty limit max_single_amount and max_monthly_amount on the beneficiary; daily limit per consent (to be verified on the sandbox)"
+
+  agent_over_mandate:
+    title: "An AI agent paid more than allowed, or used a forged permission"
+    description: >-
+      {n_rows} payments from a hijacked agent were approved ({impact_eur} EUR). The amount was
+      above the limit its owner signed, or the permission had an invalid signature.
+    countermeasure: >-
+      Check the signed permission on every payment and decline amounts above the limit
+      (agent_mandate rule, unverified_score and over_mandate_score).
+    radar_rule: "Block if ::agent_id:: != '' and (::agent_mandate_valid:: = 'false' or :amount_in_eur: > ::agent_mandate_max_eur::)"
+    obp_control: "Counterparty limit max_single_amount = mandate limit on the beneficiary"
+
+  undeclared_automation:
+    title: "A bot pretending to be a person was approved"
+    description: >-
+      {n_rows} payments from a bot were approved ({impact_eur} EUR). It claims to be human but
+      fills in the checkout in a few seconds.
+    countermeasure: >-
+      Ask for the extra identity check when a checkout is completed in under 8 seconds by a
+      client that does not say it is an AI agent. Declared and verified agents stay exempt, so
+      honest AI assistants are not blocked.
+    radar_rule: "Request 3D Secure if ::checkout_session_seconds:: < 8 and ::agent_id:: = ''"
+    obp_control: "Lower the transaction request challenge threshold for clients without an agent consent"
+
+  default:
+    title: "Hole in scenario {scenario}"
+    description: "Fraudulent payments were approved in scenario {scenario} ({impact_eur} EUR)."
+    countermeasure: >-
+      Look at the evidence transactions and add a rule for the conditions listed. Run the
+      scenario again to check the hole is closed.
+    radar_rule: "Review if :amount_in_eur: > {suggested_amount_eur}"
+    obp_control: "Counterparty limit max_single_amount = {suggested_amount_eur}"

@@ -1,0 +1,35 @@
+name: fraud-regression
+
+# Regression test of the fraud rules: every change runs the unit tests and the smoke scenario
+# offline (no Stripe / OBP / Anthropic calls, no secrets). The smoke run fails the job when the
+# scenario's expectations (detection rate, false positives, loss) are violated.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "config/**"
+      - "src/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/fraud-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: uv sync --frozen
+      - name: Unit and scenario tests
+        run: uv run pytest -q
+      - name: Smoke scenario, offline (fails on expectation regressions)
+        run: uv run fraud-redteam run config/scenarios/smoke.yaml --offline
+      - name: Showcase, offline (baseline vs hardened, classic and agentic)
+        run: uv run fraud-redteam showcase --no-open

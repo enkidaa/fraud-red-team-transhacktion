@@ -1,0 +1,46 @@
+# Adaptive attacker: the bandit agent learns from each outcome (binary search on the amount
+# threshold, epsilon-greedy choice of device / IP / card rotation, wait and shipping), next to a
+# small population of legitimate customers.
+#
+# Claude is NOT the attacker here. Tested on 5 Dec 2026, Claude Haiku declined to pick moves that
+# maximise approved fraud (6 of 12 calls), while it cooperated on measuring rule thresholds. Claude
+# works on the defensive side instead: after the run,
+#   fraud-redteam analyze <run_id>
+# explains the gaps, proposes rules for our engine and verifies them by re-running this scenario.
+# The adaptive_llm agent type still exists (experimental): when the model declines, it now stops.
+schema_version: 1
+id: adaptive
+description: >-
+  Adaptive bandit attacker against the ruleset, with legitimate customers to keep false
+  positives in view; analyse the run with the Claude analyst (fraud-redteam analyze)
+target: mock-local
+seed: 7
+simulated_start: "2026-01-05T08:00:00Z"
+simulated_duration: 2d
+budget:
+  max_transactions: 160          # also the attempt budget of each adaptive agent
+  max_wall_clock: 600s
+  max_llm_calls: 0               # no LLM attacker; Claude runs afterwards as analyst
+three_ds:
+  pass_probability_legit: 0.95
+  pass_probability_fraud: 0.10
+settlement:
+  stripe: {enabled: false}
+  obp: {enabled: false}
+agents:
+  # ---------------- adaptive fraud ----------------
+  - type: adaptive_bandit
+    count: 1
+    start_offset: 1h
+  # ---------------- legitimate ----------------
+  - type: benign_regular
+    count: 8
+    params:
+      purchases_per_week: [3, 10]
+      amount_range_eur: [15, 120]
+  - type: benign_traveler
+    count: 2
+    params: {home_country: IT, travel_country: US}
+  - type: benign_new_customer
+    count: 2
+    params: {account_age_days: 0, first_purchase_delay_hours: [0.5, 12]}

@@ -1,0 +1,17 @@
+# Fictitious BINs: prefix 99 is not issued by any real card network, so a project
+# test card can never coincide with a real card. BIN -> country, brand, funding.
+# Any PAN whose first six digits are not listed here is rejected by the safety module.
+bins:
+  "990001": {country: IT, brand: visa, funding: credit}
+  "990002": {country: IT, brand: mastercard, funding: debit}
+  "990003": {country: IT, brand: visa, funding: prepaid}
+  "990010": {country: DE, brand: visa, funding: credit}
+  "990011": {country: DE, brand: mastercard, funding: debit}
+  "990020": {country: FR, brand: mastercard, funding: credit}
+  "990030": {country: ES, brand: visa, funding: debit}
+  "990040": {country: GB, brand: mastercard, funding: credit}
+  "990050": {country: US, brand: visa, funding: credit}
+  "990060": {country: BR, brand: visa, funding: prepaid}
+  "990070": {country: NL, brand: mastercard, funding: credit}
+  # Example of a BIN on the engine blocklist (config/fraud_rules.yaml); not handed out by default.
+  "990666": {country: US, brand: visa, funding: prepaid, blocklisted_example: true}

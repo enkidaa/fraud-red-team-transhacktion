@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraud Red Team · test your fraud protection safely</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* mini sito di prova (direzione E). Prezzi, prova gratuita e tempi sono provvisori: vedi i commenti nel corpo. */
+  :root {
+    --bg: #080809; --graphite: #2B2C2C; --metal: #70716D; --ink: #141728;
+    --violet: #2A2275; --accent: #635BFF; --ok: #A9B2FF; --ko: #F1EEFF; --text: #E8E8E6; --muted: #9A9B97;
+    --sans: 'Inter Tight', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --fast: 160ms; --base: 600ms; --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  main { position: relative; z-index: 1; }
+  section { padding: 0 6vw; }
+  .kick { font: 13px var(--mono); color: var(--metal); letter-spacing: .04em; }
+  h1, h2 { font-weight: 500; letter-spacing: -0.03em; margin: 0; }
+  h1 { font-size: clamp(48px, 7vw, 104px); line-height: .98; }
+  h2 { font-size: clamp(36px, 4.6vw, 68px); line-height: 1.02; }
+  .dim { color: var(--metal); }
+  p.lead { font-size: clamp(18px, 1.5vw, 22px); line-height: 1.5; color: var(--muted); max-width: 34ch; margin: 24px 0 0; }
+
+  nav { position: fixed; top: 0; left: 0; right: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: 20px 6vw; font: 13px var(--mono); }
+  nav b { font-weight: 500; color: var(--text); }
+  nav span { color: var(--metal); }
+
+  .hero { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+  .cta { display: inline-flex; align-items: center; gap: 10px; margin-top: 36px; padding: 14px 20px; border-radius: 10px; border: 1px solid var(--graphite); color: var(--text); text-decoration: none; font: 500 15px var(--sans); width: max-content;
+         transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
+  .cta:hover { border-color: var(--accent); }
+  .cta:active { transform: scale(.98); }
+
+  .steps { padding-top: 10vh; }
+  .step { min-height: 85vh; display: flex; flex-direction: column; justify-content: center; max-width: 520px; }
+  .step .n { font: 13px var(--mono); color: var(--metal); margin-bottom: 14px; }
+  .step .val { font: 500 15px var(--mono); margin-top: 20px; display: flex; gap: 10px; align-items: center; }
+  .state { font: 500 13px var(--mono); padding: 4px 10px; border-radius: 6px; border: 1px solid currentColor; }
+  .state.ok { color: var(--ok); }
+  .state.ko { color: var(--ko); }
+
+  .blocked { min-height: 110vh; display: flex; flex-direction: column; justify-content: center; }
+  .ledger { margin-top: 36px; font: 500 clamp(18px, 1.8vw, 26px) var(--mono); display: grid; gap: 10px; max-width: 620px; }
+  .ledger div { display: flex; justify-content: space-between; border-top: 1px solid var(--graphite); padding-top: 10px; }
+  .ledger .bad { color: var(--ko); }
+
+  /* anteprima app */
+  .app { padding-top: 16vh; padding-bottom: 12vh; }
+  .shell { margin-top: 48px; border: 1px solid var(--graphite); border-radius: 16px; background: rgba(12, 12, 14, .92); overflow: hidden; }
+  .shell-top { display: flex; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--graphite); font: 13px var(--mono); color: var(--metal); }
+  .alert { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; padding: 20px; border-bottom: 1px solid var(--graphite); background: rgba(169, 178, 255, .07); }
+  .alert strong { font-weight: 500; font-size: 20px; }
+  .alert small { display: block; color: var(--muted); font-size: 15px; margin-top: 4px; }
+  .btns { display: flex; gap: 10px; }
+  .btn { font: 500 15px var(--sans); padding: 12px 18px; border-radius: 10px; border: 1px solid var(--graphite); background: transparent; color: var(--text); cursor: pointer;
+         transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
+  .btn:hover { border-color: var(--metal); }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .btn.primary:hover { background: #fff; }
+  .cols { display: grid; grid-template-columns: 1.2fr 1fr; }
+  .col { padding: 24px; }
+  .col + .col { border-left: 1px solid var(--graphite); }
+  .col h3 { font: 13px var(--mono); color: var(--metal); margin: 0 0 18px; font-weight: 400; }
+  .proof { font-size: 18px; display: grid; gap: 14px; }
+  .proof div { display: flex; gap: 12px; align-items: baseline; }
+  .proof i { font-style: normal; font: 500 14px var(--mono); min-width: 22px; }
+  .proof .y i { color: var(--ok); } .proof .n i { color: var(--ko); }
+  .hash { margin-top: 22px; font: 13px var(--mono); color: var(--metal); }
+  .tl { list-style: none; margin: 0; padding: 0; font-size: 15px; }
+  .tl li { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--graphite); }
+  .tl time { font: 13px var(--mono); color: var(--metal); padding-top: 2px; }
+  .tl .ko { color: var(--ko); }
+  .toast { position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 20px); opacity: 0; z-index: 3; background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 10px; font-weight: 500;
+           transition: opacity 200ms var(--ease), transform 200ms var(--ease); pointer-events: none; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  /* il "wow": quattro set di regole sullo stesso traffico, contatore euro */
+  .lbl { font: 13px var(--mono); color: var(--metal); letter-spacing: .04em; }
+  .loop { min-height: 100vh; padding-top: 14vh; padding-bottom: 10vh; }
+  .chart-wrap { margin-top: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: end; }
+  .chart { border: 1px solid var(--graphite); border-radius: 16px; background: rgba(12, 12, 14, .88); padding: 24px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+  .score { font: 500 clamp(56px, 6vw, 96px) var(--sans); letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .score small { font-size: .3em; color: var(--metal); letter-spacing: 0; margin-left: 4px; }
+  .legend { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  /* barre: si anima solo transform/opacity */
+  .plot { position: relative; height: 380px; margin: 28px 0 0 36px; border-bottom: 1px solid var(--metal); }
+  .gl { position: absolute; left: 0; right: 0; bottom: calc(var(--v) * 1%); border-top: 1px solid #1d1e1f; }
+  .gl i { position: absolute; left: -36px; top: -8px; font: 12px var(--mono); font-style: normal; color: var(--metal); }
+  .cols3 { display: grid; grid-template-columns: 1fr 1fr 1fr .7fr; gap: 6%; height: 100%; padding: 0 3%; position: relative; }
+  .bcol { position: relative; height: 100%; }
+  .bcol .fill { position: absolute; inset: 0; transform-origin: bottom; transform: scaleY(0); border-radius: 6px 6px 0 0;
+                background: linear-gradient(to top, rgba(42, 34, 117, .55), rgba(99, 91, 255, .9)); }
+  .bcol .cap { position: absolute; left: -6px; right: -6px; bottom: 0; height: 3px; border-radius: 3px; background: #DDE0FF;
+               box-shadow: 0 0 18px 2px rgba(169, 178, 255, .55); opacity: 0; }
+  .bcol .cap b { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font: 500 clamp(28px, 3vw, 44px) var(--sans); letter-spacing: -0.03em; color: #fff; font-variant-numeric: tabular-nums; }
+  .bcol.ghost .fill { background: none; border: 1px dashed var(--metal); border-bottom: 0; }
+  .bcol.ghost .cap { background: var(--metal); box-shadow: none; }
+  .bcol.ghost .cap b { color: var(--muted); font-size: clamp(20px, 2vw, 30px); }
+  .thebar { position: absolute; left: -8px; right: -8px; bottom: 0; border-top: 1px dashed #C9CEFF; display: flex; justify-content: space-between;
+            font: 500 12px var(--mono); color: #C9CEFF; letter-spacing: .06em; opacity: 0; }
+  .thebar span { transform: translateY(-20px); }
+  .xl { height: auto; margin: 14px 0 0 36px; font: 14px var(--sans); color: var(--muted); }
+  .xl b { font: 500 13px var(--mono); color: var(--text); margin-right: 4px; }
+  .xl .sub { font: 12px var(--mono); color: var(--metal); }
+  .saved { border: 1px solid var(--graphite); border-radius: 16px; background: rgba(12, 12, 14, .94); padding: 24px; }
+  .saved .big { font: 500 clamp(44px, 4.6vw, 72px) var(--sans); letter-spacing: -0.03em; line-height: 1; margin: 10px 0 18px; font-variant-numeric: tabular-nums; color: #fff; }
+  .saved .row { font: 500 16px var(--mono); display: flex; justify-content: space-between; border-top: 1px solid var(--graphite); padding: 10px 0; font-variant-numeric: tabular-nums; }
+  .saved .btn { margin-top: 16px; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--graphite); }
+  .metrics div { padding: 18px 24px; display: grid; gap: 6px; }
+  .metrics div + div { border-left: 1px solid var(--graphite); }
+  .metrics b { font: 500 32px var(--sans); letter-spacing: -0.02em; }
+  .tag { font: 12px var(--mono); font-style: normal; color: var(--metal); border: 1px solid var(--graphite); border-radius: 6px; padding: 2px 8px; margin-left: 8px; white-space: nowrap; }
+  @media (max-width: 860px) { .chart-wrap { grid-template-columns: 1fr; } .metrics { grid-template-columns: 1fr 1fr; } }
+
+  .close { min-height: 90vh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  footer { padding: 40px 6vw; font: 13px var(--mono); color: var(--metal); border-top: 1px solid var(--graphite); position: relative; z-index: 1; background: var(--bg); }
+
+  /* comparsa: da sfocato a nitido, come nel riferimento */
+  .rv { opacity: 0; filter: blur(8px); transform: translateY(14px); transition: opacity var(--base) var(--ease), filter var(--base) var(--ease), transform var(--base) var(--ease); }
+  .rv.in { opacity: 1; filter: none; transform: none; }
+  .rv.d1 { transition-delay: 80ms; } .rv.d2 { transition-delay: 160ms; } .rv.d3 { transition-delay: 240ms; }
+
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } .col + .col { border-left: 0; border-top: 1px solid var(--graphite); } }
+  @media (prefers-reduced-motion: reduce) { .rv { opacity: 1; filter: none; transform: none; transition: none; } }
+  /* --- pagina chiara per non esperti: stesso stile, nuove sezioni --- */
+  nav { background: rgba(8, 8, 9, .82); border-bottom: 1px solid rgba(43, 44, 44, .6); gap: 20px; padding: 14px 6vw; }
+  nav .links { display: flex; gap: 22px; align-items: center; }
+  nav .links a { color: var(--muted); text-decoration: none; font: 14px var(--sans); transition: color var(--fast) var(--ease); }
+  nav .links a:hover { color: var(--text); }
+  nav .btn { padding: 9px 14px; font-size: 14px; }
+  a:focus-visible, .btn:focus-visible, .cta:focus-visible, summary:focus-visible { outline: 2px solid var(--ok); outline-offset: 3px; }
+  html { scroll-padding-top: 72px; scroll-behavior: smooth; }
+  .btnrow { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 36px; }
+  .btnrow .cta { margin-top: 0; }
+  .cta.primary { background: var(--text); color: var(--bg); border-color: var(--text); cursor: pointer; }
+  .cta.primary:hover { background: #fff; }
+  .assure { display: flex; gap: 10px 28px; flex-wrap: wrap; margin-top: 28px; font-size: 17px; color: var(--muted); }
+  .assure i { font-style: normal; color: var(--ok); margin-right: 6px; }
+  .sec { padding-top: 18vh; }
+  .card { border: 1px solid var(--graphite); border-radius: 16px; background: rgba(12, 12, 14, .9); padding: 28px; }
+  .ico { width: 36px; height: 36px; stroke: var(--ok); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .cards2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 20px; margin-top: 40px; max-width: 980px; }
+  .card h3 { font: 500 24px var(--sans); letter-spacing: -0.01em; margin: 18px 0 8px; }
+  .card p { margin: 0; color: var(--muted); font-size: 18px; line-height: 1.5; }
+  .say { font-size: clamp(20px, 1.8vw, 24px); line-height: 1.45; max-width: 44ch; margin: 28px 0 0; }
+  .say.dim { color: var(--muted); margin-top: 12px; }
+  .fine { font: 13px var(--mono); color: var(--metal); margin-top: 18px; }
+
+  /* tre stati: colore + icona + parola. "At risk" è pieno, così si distingue anche proiettato */
+  .pill { display: inline-flex; align-items: center; gap: 8px; font: 500 15px var(--sans); padding: 5px 14px; border-radius: 999px; border: 1.5px solid currentColor; white-space: nowrap; }
+  .pill.good { color: var(--ok); }
+  .pill.work { color: #D2C8FF; border-style: dashed; }
+  .pill.risk { background: var(--ko); border-color: var(--ko); color: #15122A; font-weight: 600; }
+
+  .report { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 48px; margin-top: 40px; max-width: 1100px; }
+  .grade .num { font: 500 clamp(88px, 9vw, 140px) var(--sans); letter-spacing: -0.05em; line-height: 1; }
+  .grade .num small { font-size: .28em; color: var(--metal); letter-spacing: 0; }
+  .grade .lbl { display: block; margin-bottom: 8px; }
+  .grade p { color: var(--muted); font-size: 18px; line-height: 1.5; margin: 16px 0 0; }
+  .rowr { border-top: 1px solid var(--graphite); padding: 18px 0; display: grid; gap: 6px; }
+  .rowr .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; font: 500 clamp(19px, 1.6vw, 22px) var(--sans); }
+  .rowr .top b { font: 500 clamp(20px, 2vw, 28px) var(--mono); color: var(--ko); white-space: nowrap; }
+  .rowr .mean { font-size: 17px; color: var(--muted); line-height: 1.5; }
+  .rowr .mean em { font-style: normal; color: var(--text); }
+
+  .safe { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 20px; margin-top: 40px; }
+  .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 20px; margin-top: 40px; align-items: stretch; }
+  .plan { display: flex; flex-direction: column; gap: 14px; }
+  .plan.rec { border-color: var(--accent); }
+  .plan .rec-tag { align-self: flex-start; font: 500 13px var(--sans); color: var(--ok); border: 1px solid var(--accent); border-radius: 999px; padding: 3px 10px; }
+  .plan h3 { margin: 0; }
+  .price { font: 500 40px var(--sans); letter-spacing: -0.02em; }
+  .price small { font-size: 16px; color: var(--metal); margin-left: 4px; }
+  .plan ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 17px; color: var(--muted); flex: 1; }
+  .plan li i { font-style: normal; color: var(--ok); margin-right: 8px; }
+  .plan .btn { align-self: flex-start; }
+
+  .faq { margin-top: 32px; max-width: 860px; }
+  .faq details { border-top: 1px solid var(--graphite); }
+  .faq details:last-child { border-bottom: 1px solid var(--graphite); }
+  .faq summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 20px; padding: 22px 0; font: 500 clamp(20px, 1.8vw, 24px) var(--sans); }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: '+'; color: var(--ok); font-family: var(--mono); }
+  .faq details[open] summary::after { content: '–'; }
+  .faq details p { margin: 0 0 22px; color: var(--muted); font-size: 18px; line-height: 1.55; max-width: 60ch; }
+
+  .alert .ico { width: 28px; height: 28px; flex: none; }
+  .alert .msg { display: flex; gap: 14px; align-items: flex-start; flex: 1 1 420px; }
+  .found { display: grid; gap: 12px; }
+  .found div { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 18px; border-top: 1px solid var(--graphite); padding-top: 12px; }
+  .found span i { font-style: normal; margin-right: 10px; }
+  .found .ok i { color: var(--ok); } .found .ok { color: var(--muted); }
+  .found .risk i { color: var(--ko); font-weight: 600; }
+  .found .btn { padding: 8px 14px; font-size: 14px; }
+  .tl li span b { font-weight: 600; }
+
+  @media (max-width: 900px) { .report { grid-template-columns: 1fr; gap: 24px; } }
+  @media (max-width: 760px) { nav .links a { display: none; } }
+  @media (max-width: 600px) {
+    .plot { height: 300px; margin-left: 30px; }
+    .xl { margin-left: 0; font-size: 12px; } .xl .sub { display: none; }
+    .metrics b { font-size: 24px; } .metrics div { padding: 14px 16px; }
+    .card { padding: 22px; }
+  }
+  /* --- allineamento al repo: lista attacchi, grafico a 2 barre, varchi con fix --- */
+  .tricks { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 10px; font-size: 18px; }
+  .tricks li::before { content: '→'; font-family: var(--mono); color: var(--ok); margin-right: 10px; }
+  .cols3.four { grid-template-columns: repeat(4, 1fr); gap: 5%; padding: 0 3%; }
+  .cols3.four .cap b { font-size: clamp(18px, 2.6vw, 40px); }
+  .spots { display: grid; gap: 18px; }
+  .spots > div { border-top: 1px solid var(--graphite); padding-top: 14px; display: grid; gap: 6px; justify-items: start; }
+  .spots p { margin: 0; font-size: 18px; }
+  .spots .ok p { color: var(--muted); }
+  .spots .fix { color: var(--muted); font-size: 16px; } .spots .fix em { font-style: normal; color: var(--text); }
+  .spots code { font: 12px/1.5 var(--mono); color: var(--metal); overflow-wrap: anywhere; }
+  .pill { font-size: 14px; }
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<nav aria-label="Main">
+  <b>Fraud Red Team</b>
+  <div class="links">
+    <a href="#how">How it works</a><a href="#report">Report</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
+    <!-- segnaposto: "Book a demo" non porta ancora da nessuna parte -->
+    <button class="btn primary" data-msg="Thanks! This is a hackathon prototype, demo booking isn't live yet.">Book a demo</button>
+  </div>
+</nav>
+
+<!-- Ogni affermazione e ogni numero vengono dal repo LudovicoCapuzzello/Progetto-di-openbank (README e `fraud-redteam showcase`, 5 dic 2026, seed fissi). -->
+<main>
+  <!-- 1. Hero -->
+  <section class="hero">
+    <div class="kick rv">| FRAUD PROTECTION, TESTED SAFELY |</div>
+    <h1 class="rv d1">We attack your checkout<br><span class="dim">before fraudsters do.</span></h1>
+    <p class="lead rv d2" style="max-width:42ch">Fraud Red Team safely tests your fraud protection with simulated fraudsters and simulated customers, including AI assistants that shop for people, then tells you, in euros, what gets through and exactly how to fix it.</p>
+    <div class="btnrow rv d3">
+      <a class="cta" href="#how">See how it works <span aria-hidden="true">↓</span></a>
+      <button class="cta primary" data-msg="Thanks! This is a hackathon prototype, demo booking isn't live yet.">Book a demo</button>
+    </div>
+    <div class="assure rv d3"><span><i>✓</i>Never touches real money</span><span><i>✓</i>No personal data, everything is synthetic</span><span><i>✓</i>Reports anyone can read</span></div>
+  </section>
+
+  <!-- 2. Il problema -->
+  <section class="sec" id="problem">
+    <div class="kick rv">| THE PROBLEM |</div>
+    <h2 class="rv d1" style="max-width:20ch">Your fraud protection has two jobs:<br><span class="dim">stop thieves, and let good customers buy.</span></h2>
+    <p class="say rv d2">Most fraud rules are tuned by hand and tested in production, on real money and real customers.</p>
+    <div class="cards2 rv d2">
+      <div class="card">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M12 6v4M12 15v6M9 18l3 3 3-3"/></svg>
+        <h3>Fraud that slips through</h3>
+        <p>Stolen cards and fake orders that get paid.</p>
+      </div>
+      <div class="card">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 10h10.3L20 7H7"/><circle cx="9" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/><path d="M11 8.5l3 3M14 8.5l-3 3"/></svg>
+        <h3>Good customers blocked by mistake</h3>
+        <p>Real buyers who are told no, and don't come back.</p>
+      </div>
+    </div>
+    <p class="say rv d3">AI shopping assistants make it harder: rules written for people either block honest assistants, or let hijacked ones through.</p>
+  </section>
+
+  <!-- 3. Come funziona: 10 tipi di attacco e 6 profili onesti nel repo -->
+  <section class="steps" id="how">
+    <div class="step">
+      <div class="n rv">01 · HOW IT WORKS</div>
+      <h2 class="rv d1">We pretend to be fraudsters.</h2>
+      <p class="lead rv d2">Ten kinds of attack, on a safe copy with test cards and fake data:</p>
+      <ul class="tricks rv d3">
+        <li>Stolen cards tested with tiny purchases</li>
+        <li>Many payments in seconds from changing devices</li>
+        <li>Card, connection and shipping from different countries</li>
+        <li>Slow attacks under your limits, and fake identities</li>
+        <li>AI assistants tricked by hidden instructions on seller pages</li>
+        <li>Hijacked assistants paying beyond what their owner allowed</li>
+        <li>Bots pretending to be people</li>
+      </ul>
+    </div>
+    <div class="step">
+      <div class="n rv">02 · HOW IT WORKS</div>
+      <h2 class="rv d1">We pretend to be your good customers.</h2>
+      <p class="lead rv d2">At the same time, regular shoppers, families, first-time buyers, travellers, big spenders and honest AI assistants buy normally, so we see who gets blocked by mistake.</p>
+      <div class="val rv d3">approve · 3-D Secure · review · decline <span class="pill good">✓ measured</span></div>
+    </div>
+    <div class="step">
+      <div class="n rv">03 · HOW IT WORKS</div>
+      <h2 class="rv d1">You get a clear report.</h2>
+      <p class="lead rv d2">For every weak spot: what got through, under which exact conditions, the proof, the cost, and the fix, with the matching Stripe Radar rule and Open Bank Project control. Plus which kind of customer pays for your rules.</p>
+      <div class="val rv d3">weak spot + proof + fix <span class="pill risk">✕ Critical</span></div>
+    </div>
+  </section>
+
+  <!-- 4. Il report: run classico demo.yaml sulle regole di base (20261205T133700Z-6a45c0) -->
+  <section class="blocked" id="report">
+    <div class="kick rv">| YOUR REPORT |</div>
+    <h2 class="rv d1">Your report,<br><span class="dim">readable in five seconds.</span></h2>
+    <div class="report card rv d2">
+      <div class="grade">
+        <span class="lbl">PROTECTION SCORE</span>
+        <div class="num">87.4<small>/100</small></div>
+        <div style="margin-top:14px"><span class="pill work">◐ Needs work</span></div>
+        <p>Fraud stopped and good customers kept, in one number.</p>
+      </div>
+      <div>
+        <div class="rowr">
+          <div class="top"><span>Fraud that got through</span><b>€ 2,040</b></div>
+          <div class="mean"><em>What this means:</em> money paid out to fraudsters in one simulated week. Your rules stopped 55.9% of attempts.</div>
+        </div>
+        <div class="rowr">
+          <div class="top"><span>Good customers turned away</span><b>€ 415</b></div>
+          <div class="mean"><em>What this means:</em> honest orders refused by mistake, 1.0% of good customers.</div>
+        </div>
+        <div class="rowr">
+          <div class="top"><span>Biggest weak spot</span><span class="pill risk">✕ Critical</span></div>
+          <div class="mean" style="color:var(--text);font-size:19px">Slow attacks are not caught at all</div>
+          <div class="mean"><em>What this means:</em> fraudsters who buy a little at a time, under every limit, look like normal customers.</div>
+        </div>
+        <div class="fine">Real run on simulated data: 334 test payments over one simulated week. Report in plain language for management, plus full technical detail.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Il "wow": stesso traffico agentic.yaml, quattro set di regole (tabella del README, verificata) -->
+  <section class="loop" id="loop">
+    <div class="kick rv">| TEST · FIX · TEST AGAIN |</div>
+    <h2 class="rv d1">Test. Fix.<br><span class="dim">Test again.</span></h2>
+    <p class="say rv d2">The same AI-assistant traffic, against four sets of rules. Blocking every bot stops all fraud, but turns away every honest assistant. Letting each assistant pay only within its owner's limits gets both right.</p>
+    <div class="chart-wrap rv d2">
+      <div class="chart">
+        <div class="chart-head">
+          <div><span class="lbl">PROTECTION SCORE</span><div class="score"><span id="score">0</span><small>/100</small></div></div>
+          <div class="legend"><span class="lbl" id="round">TEST 1 / 4</span></div>
+        </div>
+        <div class="plot" id="plot" role="img" aria-label="Real run on simulated data. Protection score on the same AI-assistant traffic: 62.5 with rules made for people, 78.6 when every bot is blocked, 85.0 with signed mandates, 96.1 with signed mandates and spending limits.">
+          <div class="gl" style="--v:25"><i>25</i></div><div class="gl" style="--v:50"><i>50</i></div><div class="gl" style="--v:75"><i>75</i></div><div class="gl" style="--v:100"><i>100</i></div>
+          <div class="cols3 four">
+            <div class="bcol"><div class="fill"></div><div class="cap"><b>0</b></div></div>
+            <div class="bcol"><div class="fill"></div><div class="cap"><b>0</b></div></div>
+            <div class="bcol"><div class="fill"></div><div class="cap"><b>0</b></div></div>
+            <div class="bcol"><div class="fill"></div><div class="cap"><b>0</b></div></div>
+          </div>
+          <div class="thebar" id="thebar"><span>YOUR SCORE</span><span id="barv">0</span></div>
+        </div>
+        <div class="cols3 four xl">
+          <div><b>Rules for people</b><br><span class="sub">fraud € 11,690 · turned away € 297</span></div>
+          <div><b>Block all bots</b><br><span class="sub">fraud € 0 · turned away € 5,677</span></div>
+          <div><b>Signed mandates</b><br><span class="sub">fraud € 2,726 · turned away € 297</span></div>
+          <div><b>+ owner's limits</b><br><span class="sub">fraud € 482 · turned away € 297</span></div>
+        </div>
+      </div>
+      <div class="saved">
+        <div class="lbl">MONEY SAVED VS. THE FIRST RULES</div>
+        <div class="big">€ <span id="saved">0</span></div>
+        <div class="row"><span>fraud that got through</span><span id="fraud">€ 11,690</span></div>
+        <div class="row"><span>good customers turned away</span><span id="lostv">€ 297</span></div>
+        <div class="fine">Real run on simulated data, fixed seeds. Anyone can reproduce it with one command.</div>
+        <button class="btn" id="replay">Replay</button>
+      </div>
+    </div>
+    <p class="say dim rv d3">Claude can propose the fixes. The simulator checks each one on the same attack, and a person decides. Nothing is applied on its own.</p>
+  </section>
+
+  <!-- 6. Anteprima del report: run agentic con le regole rinforzate (20261205T133703Z-eadc2e) -->
+  <section class="app" id="app">
+    <div class="kick rv">| THE REPORT |</div>
+    <h2 class="rv d1">Every change to your rules,<br><span class="dim">tested before it goes live.</span></h2>
+    <div class="shell rv d2">
+      <div class="shell-top"><span>Report · AI-assistant traffic · one simulated week</span><span>Real run</span></div>
+      <!-- esiste: il gate di regressione (exit code 1 / workflow CI) ferma la regola; il caso "block all bots" è nel README -->
+      <div class="alert">
+        <div class="msg">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 20h18.4z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>
+          <div><strong>Risky change stopped.</strong><small>Your new "block all bots" rule stops every fraud, but turns away every honest AI assistant: € 5,677 of good sales lost. Not released.</small></div>
+        </div>
+      </div>
+      <div class="metrics">
+        <div><span class="lbl">PROTECTION SCORE</span><b>96.1/100</b></div>
+        <div><span class="lbl">FRAUD THAT GOT THROUGH</span><b>€ 482</b></div>
+        <div><span class="lbl">GOOD CUSTOMERS TURNED AWAY</span><b>€ 297</b></div>
+        <div><span class="lbl">HOLES CLOSED · STILL OPEN</span><b>7 · 4</b></div>
+      </div>
+      <div class="cols">
+        <div class="col">
+          <h3>WEAK SPOTS AND HOW TO FIX THEM</h3>
+          <div class="spots">
+            <div class="risk">
+              <span class="pill risk">✕ High · still open</span>
+              <p>An AI assistant went beyond its owner's daily limit, while every single payment stayed small.</p>
+              <p class="fix"><em>Fix:</em> check each assistant's 24-hour total and its allowed sellers.</p>
+              <code>Radar: Block if ::agent_id:: != '' and (::agent_seller_allowed:: = 'false' or ::agent_daily_total_eur:: &gt; ::agent_daily_cap_eur::)</code>
+            </div>
+            <div class="risk">
+              <span class="pill risk">✕ High · still open</span>
+              <p>Same card, up to 2 attempts per hour not blocked.</p>
+              <p class="fix"><em>Fix:</em> from the second attempt in an hour, ask for 3-D Secure.</p>
+            </div>
+            <div class="ok">
+              <span class="pill good">✓ Closed</span>
+              <p>Assistant tricked by a seller page into paying a seller its owner never approved.</p>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <h3>LIVE TEST PAYMENTS</h3>
+          <!-- dal README: live-demo.yaml, run 20261205T111812Z-9b0261 -->
+          <ol class="tl">
+            <li><time>RUN</time><span>51 test payments in one live run</span></li>
+            <li><time>STRIPE</time><span>10 card payments in Stripe test mode: 7 succeeded, 3 declined by the test bank</span></li>
+            <li><time>OBP</time><span>8 bank transfers completed in the Open Bank Project sandbox</span></li>
+            <li><time>OBP</time><span>Merchant balance up by exactly <b>€ 577.73</b>, the sum of the 8 transfers ✓</span></li>
+          </ol>
+          <div class="fine">Every payment and transfer id is listed in the report, with our decision next to Stripe Radar's.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Prossimi passi: roadmap e limiti onesti del README -->
+  <section class="sec" id="next">
+    <div class="kick rv">| COMING NEXT |</div>
+    <p class="say rv d1">Slow attacks still get through, even with the stronger rules: each fake customer looks normal on its own. Next, we link accounts together to catch these rings, and test real fraud engines side by side.</p>
+  </section>
+
+  <!-- 8. Sicurezza: punti del modulo safety (README, "Responsible red teaming") -->
+  <section class="sec" id="safety">
+    <div class="kick rv">| SAFETY |</div>
+    <h2 class="rv d1">Safe by design.</h2>
+    <div class="safe rv d2">
+      <div class="card">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+        <h3>Test cards and fake data only</h3><p>No personal data. Live keys are refused: the run won't start.</p>
+      </div>
+      <div class="card">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>
+        <h3>Only approved destinations</h3><p>Every other address is blocked before anything leaves.</p>
+      </div>
+      <div class="card">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+        <h3>Instant kill switch</h3><p>Plus limits on payments, time and calls per payment channel.</p>
+      </div>
+      <div class="card">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>
+        <h3>Every action logged</h3><p>Without card numbers, keys or passwords.</p>
+      </div>
+      <div class="card">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c1-3 3-4.5 5.5-4.5"/><path d="m13 15 2.5 2.5L21 12"/></svg>
+        <h3>AI proposes, a person decides</h3><p>Suggested rules are checked in simulation and never applied on their own.</p>
+      </div>
+    </div>
+    <p class="say dim rv d3">Runs on Stripe test mode and the Open Bank Project sandbox.</p>
+  </section>
+
+  <!-- 9. Prezzi: modello di ricavo dal README ("Business"); cifre segnaposto, da decidere col team -->
+  <section class="sec" id="pricing">
+    <div class="kick rv">| PRICING |</div>
+    <h2 class="rv d1">Simple plans.</h2>
+    <div class="fine rv d1">Pricing to be confirmed.</div>
+    <div class="plans rv d2">
+      <div class="card plan">
+        <h3>AI-assistant readiness check</h3><div class="price">€—</div>
+        <ul><li><i>✓</i>One full assessment</li><li><i>✓</i>Report with every weak spot</li><li><i>✓</i>Fixes for Stripe Radar and Open Bank Project</li></ul>
+        <button class="btn" data-msg="Thanks! This is a hackathon prototype, demo booking isn't live yet.">Book a demo</button>
+      </div>
+      <div class="card plan rec">
+        <span class="rec-tag">Recommended</span>
+        <h3>Subscription</h3><div class="price">€—<small>/ month</small></div>
+        <ul><li><i>✓</i>A test before every rule change</li><li><i>✓</i>Before/after comparison</li><li><i>✓</i>Fixes proposed by Claude, checked in simulation</li><li><i>✓</i>Per test environment</li></ul>
+        <button class="btn primary" data-msg="Thanks! This is a hackathon prototype, demo booking isn't live yet.">Book a demo</button>
+      </div>
+      <div class="card plan">
+        <h3>On-premise</h3><div class="price">Contact us</div>
+        <ul><li><i>✓</i>For banks and payment providers</li><li><i>✓</i>Runs in your environment: data never leaves</li><li><i>✓</i>Your own rules and scenarios</li></ul>
+        <button class="btn" data-msg="Thanks! This is a hackathon prototype, contact isn't live yet.">Contact us</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. Prova gratuita: provvisoria, non è nel repo, il team deve ancora decidere -->
+  <section class="sec" id="free">
+    <h2 class="rv">Your first test is free.</h2>
+    <p class="say dim rv d1">If we don't find anything worth fixing, you don't pay.</p>
+    <div class="fine rv d1">To be confirmed.</div>
+  </section>
+
+  <!-- 11. FAQ: <details> è già usabile da tastiera -->
+  <section class="sec" id="faq">
+    <div class="kick rv">| FAQ |</div>
+    <h2 class="rv d1">Questions, answered simply.</h2>
+    <div class="faq rv d2">
+      <details><summary>What is a "red team"?</summary><p>A friendly team that attacks you on purpose, so you find the holes before real criminals do.</p></details>
+      <details><summary>Is it legal? Will it hack my real shop?</summary><p>Yes, it's legal, and no, it never touches your real shop. It only runs on a safe copy with fake cards and fake data.</p></details>
+      <details><summary>Do I need technical skills?</summary><p>Today it runs from the command line, so someone technical sets it up once. The report is written in plain language anyone can read.</p></details>
+      <details><summary>How long does it take?</summary><p>One command runs the full before-and-after demo, offline, in seconds.</p></details>
+      <details><summary>What do I actually get?</summary><p>A protection score, the euros of fraud that got through next to the euros of good customers turned away, every weak spot with proof and its fix, and a before/after comparison.</p></details>
+      <details><summary>Why now?</summary><p>AI assistants that pay for people are arriving, and every shop will have to decide how to treat them. This lets you try it first, with no risk.</p></details>
+    </div>
+  </section>
+
+  <!-- 12. Chiusura -->
+  <section class="close">
+    <h2 class="rv">Find the holes<br><span class="dim">before fraudsters do.</span></h2>
+    <div class="btnrow rv d1"><button class="cta primary" data-msg="Thanks! This is a hackathon prototype, demo booking isn't live yet.">Book a demo</button></div>
+  </section>
+</main>
+<footer>Hackathon prototype · simulated data · sandbox only · not affiliated with Stripe or Open Bank Project.</footer>
+<div class="toast" role="status" aria-live="polite"></div>
+
+<script>
+  // comparse allo scroll + pulsanti demo
+  const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add('in')), { threshold: .2 });
+  document.querySelectorAll('.rv').forEach(el => io.observe(el));
+  const toast = document.querySelector('.toast');
+  document.querySelectorAll('[data-msg]').forEach(b => b.onclick = () => {
+    toast.textContent = b.dataset.msg; toast.classList.add('on');
+    clearTimeout(toast.t); toast.t = setTimeout(() => toast.classList.remove('on'), 2200);
+  });
+
+  // il "wow": stesso traffico agentic.yaml contro quattro set di regole.
+  // Numeri reali (README + `fraud-redteam run --offline`, seed fissi, 5 dic 2026).
+  (() => {
+    const R = [ // protection score, frodi passate €, clienti onesti respinti €
+      { rob: 62.5, fraud: 11690, lost: 297 },  // fraud_rules_hardened.yaml (regole per persone)
+      { rob: 78.6, fraud: 0, lost: 5677 },     // fraud_rules_agentic_naive.yaml (blocca tutti i bot)
+      { rob: 85.0, fraud: 2726, lost: 297 },   // fraud_rules_agentic.yaml (mandati firmati)
+      { rob: 96.1, fraud: 482, lost: 297 },    // fraud_rules_agentic_hardened.yaml (+ limiti del mandato)
+    ];
+    const N = R.length;
+    const $ = id => document.getElementById(id);
+    const plot = $('plot'), cols = [...plot.querySelectorAll('.bcol')], thebar = $('thebar');
+    const eur = v => '€ ' + Math.round(v).toLocaleString('en-US');
+    const one = v => (Math.round(v * 10) / 10).toFixed(1);
+    const cubic = f => 1 - Math.pow(1 - f, 3);
+    const back = f => 1 + 2.4 * Math.pow(f - 1, 3) + 1.4 * Math.pow(f - 1, 2); // piccolo rimbalzo oltre il valore
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const SEG = 1300, PAUSE = 450;
+
+    function setBar(el, v, on, max = 100) { // max: il numero mostrato non supera mai il valore vero durante il rimbalzo
+      const h = plot.clientHeight;
+      el.querySelector('.fill').style.transform = `scaleY(${v / 100})`;
+      const cap = el.querySelector('.cap');
+      cap.style.transform = `translateY(${-h * v / 100}px)`;
+      cap.style.opacity = on ? 1 : 0;
+      cap.querySelector('b').textContent = one(Math.min(v, max));
+    }
+    function setMoney(fraud, lost) {
+      $('fraud').textContent = eur(fraud); $('lostv').textContent = eur(lost);
+      $('saved').textContent = Math.round((R[0].fraud - fraud) + (R[0].lost - lost)).toLocaleString('en-US');
+    }
+    function draw(T) {
+      const per = SEG + PAUSE, t = T - PAUSE;
+      const seg = Math.min(N - 1, Math.max(0, Math.floor(t / per)));
+      const f = Math.min(1, Math.max(0, (t - seg * per) / SEG));
+      let top = 0;
+      R.forEach((r, i) => {
+        if (i < seg || (i === seg && t >= 0)) {
+          const from = i ? R[i - 1].rob : 0, k = i < seg ? 1 : back(f), v = from + (r.rob - from) * k;
+          setBar(cols[i], v, true, r.rob); top = Math.min(v, r.rob);
+        } else setBar(cols[i], 0, false);
+      });
+      const m = cubic(f), a = R[Math.max(0, seg - 1)], b = R[seg];
+      seg === 0 ? setMoney(R[0].fraud, R[0].lost) : setMoney(a.fraud + (b.fraud - a.fraud) * m, a.lost + (b.lost - a.lost) * m);
+      $('score').textContent = one(Math.min(top, 100));
+      $('barv').textContent = one(Math.min(top, 100));
+      $('round').textContent = `TEST ${seg + 1} / ${N}`;
+      thebar.style.opacity = t > 0 ? 1 : 0;
+      thebar.style.transform = `translateY(${-plot.clientHeight * top / 100}px)`;
+      return t < N * per;
+    }
+    const TOTAL = PAUSE + N * (SEG + PAUSE);
+    let raf;
+    function play() {
+      cancelAnimationFrame(raf);
+      if (reduce) return draw(TOTAL);
+      const t0 = performance.now();
+      const tick = now => { if (draw(now - t0)) raf = requestAnimationFrame(tick); };
+      raf = requestAnimationFrame(tick);
+    }
+    draw(0);
+    addEventListener('resize', () => draw(TOTAL));
+    $('replay').onclick = play;
+    new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { play(); o.disconnect(); } }), { threshold: .6 }).observe(plot);
+  })();
+</script>
+<script type="module">
+  // scena: colonna di luce, tre strati di verifica, il segnale guidato dallo scroll
+  import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+  const canvas = document.getElementById('gl');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setClearColor(0x080809);
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x080809, 6, 14);
+  const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+  const world = new THREE.Group(); scene.add(world);
+
+  const N = 9000, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  const pal = [new THREE.Color('#2A2275'), new THREE.Color('#635BFF'), new THREE.Color('#C9CEFF')];
+  const g3 = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  for (let i = 0; i < N; i++) {
+    const r = Math.abs(g3()) * 1.1, a = Math.random() * Math.PI * 2;
+    pos.set([Math.cos(a) * r, (Math.random() - 0.5) * 9, Math.sin(a) * r], i * 3);
+    const c = pal[r < 0.12 ? 2 : r < 0.5 ? 1 : 0]; col.set([c.r, c.g, c.b], i * 3);
+  }
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  pg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const beam = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.03, vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  world.add(beam);
+
+  // scintille viola: poche, più grandi, che brillano lente (sotto 1 lampo al secondo) e salgono piano
+  const S = 600, sp = new Float32Array(S * 3), ph = new Float32Array(S), sz = new Float32Array(S);
+  for (let i = 0; i < S; i++) {
+    const r = 0.2 + Math.abs(g3()) * 2.2, a = Math.random() * Math.PI * 2;
+    sp.set([Math.cos(a) * r, (Math.random() - 0.5) * 9, Math.sin(a) * r], i * 3);
+    ph[i] = Math.random() * 6.28; sz[i] = 0.6 + Math.random() * 1.4;
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  sg.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
+  sg.setAttribute('scale', new THREE.BufferAttribute(sz, 1));
+  const sparkMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uPx: { value: renderer.getPixelRatio() } },
+    vertexShader: `
+      attribute float phase; attribute float scale; uniform float uTime; uniform float uPx; varying float vTw;
+      void main() {
+        vec3 p = position; p.y = mod(p.y + uTime * 0.08 + 4.5, 9.0) - 4.5;
+        vTw = pow(0.5 + 0.5 * sin(uTime * (0.6 + scale * 0.5) + phase), 3.0);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = scale * uPx * 52.0 / -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      varying float vTw;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5; float d = length(c);
+        float core = smoothstep(0.5, 0.0, d);
+        float star = max(smoothstep(0.06, 0.0, abs(c.x)) , smoothstep(0.06, 0.0, abs(c.y))) * smoothstep(0.5, 0.1, d);
+        float a = (core * core + star * 0.6) * vTw;
+        gl_FragColor = vec4(mix(vec3(0.39, 0.36, 1.0), vec3(0.85, 0.83, 1.0), core * core), a);
+      }`
+  });
+  const sparks = new THREE.Points(sg, sparkMat);
+  world.add(sparks);
+
+  const ys = [1.2, 0, -1.2], GRAY = new THREE.Color('#70716D'), OK = new THREE.Color('#A9B2FF'), KO = new THREE.Color('#E9E4FF');
+  const INK = new THREE.Color('#141728'), KO_FILL = new THREE.Color('#3A2F8F');
+  const plates = ys.map(y => {
+    const g = new THREE.Group(), geo = new THREE.BoxGeometry(2.6, 0.03, 1.6);
+    const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x141728, transparent: true, opacity: 0, depthWrite: false }));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: GRAY.clone(), transparent: true, opacity: 0 }));
+    g.add(fill, edge); g.position.y = y; g.rotation.y = -0.5; world.add(g); return { fill, edge };
+  });
+  const sig = new THREE.Mesh(new THREE.SphereGeometry(0.055, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 24), new THREE.MeshBasicMaterial({ color: 0xA9B2FF, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
+  sig.add(halo); world.add(sig);
+
+  const size = () => {
+    renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+    world.position.x = innerWidth > 860 ? 1.7 : 0; // su schermi larghi la scena sta a destra del testo
+  };
+  addEventListener('resize', size); size();
+
+  let px = 0, py = 0, tx = 0, ty = 0;
+  addEventListener('pointermove', e => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; });
+
+  const clamp = v => Math.min(1, Math.max(0, v));
+  const steps = [...document.querySelectorAll('.step')];
+  const how = document.getElementById('how'), blocked = document.getElementById('report'), app = document.getElementById('app'), loop = document.getElementById('loop');
+  const cur = { show: 0, s: 0, b: 0, fade: 0 };
+  const damp = (k, v, f = 0.08) => cur[k] += (v - cur[k]) * (reduce ? 1 : f);
+
+  function frame(t = 0) {
+    const H = innerHeight;
+    damp('show', clamp((H - how.getBoundingClientRect().top) / H));
+    damp('s', steps.reduce((a, el) => { const r = el.getBoundingClientRect(); return a + clamp((H * 0.62 - r.top) / r.height); }, 0));
+    damp('b', clamp((H - blocked.getBoundingClientRect().top) / H));
+    damp('fade', clamp((H * 0.9 - app.getBoundingClientRect().top) / H));
+    canvas.style.filter = `brightness(${1 - clamp((H * 0.7 - loop.getBoundingClientRect().top) / H) * 0.55})`; // la scena si abbassa dietro al grafico
+
+    const s = cur.s, y = s <= 1 ? 3 + (ys[0] - 3) * s : s <= 2 ? ys[0] + (ys[1] - ys[0]) * (s - 1) : ys[1] + (ys[2] + 0.13 - ys[1]) * (s - 2);
+    sig.position.y = y;
+    sig.material.opacity = cur.show; halo.material.opacity = 0.25 * cur.show;
+    const blockedNow = s > 2.9;
+    halo.material.color.lerp(blockedNow ? KO : OK, 0.15);
+    plates.forEach((p, i) => {
+      const state = i < 2 ? y < ys[i] - 0.02 : blockedNow;
+      p.edge.material.color.lerp(state ? (i < 2 ? OK : KO) : GRAY, reduce ? 1 : 0.12);
+      p.fill.material.color.lerp(i === 2 && state ? KO_FILL : INK, reduce ? 1 : 0.12);
+      p.edge.material.opacity = (i === 2 && state ? 1 : 0.75) * cur.show; p.fill.material.opacity = 0.55 * cur.show;
+    });
+
+    beam.rotation.y = reduce ? 0 : t * 0.00005;
+    sparkMat.uniforms.uTime.value = reduce ? 2 : t / 1000;
+    sparks.rotation.y = -beam.rotation.y * 0.6;
+    px += (tx - px) * 0.04; py += (ty - py) * 0.04;
+    const z = 9 - cur.show * 1.5 - cur.b * 1.6;
+    cam.position.set(world.position.x * 0.35 + px * 1.1, 0.6 - py * 0.5 + (y - 0.5) * 0.25 * cur.show, z);
+    cam.lookAt(world.position.x * 0.55, (y - 0.5) * 0.3 * cur.show, 0);
+    canvas.style.opacity = (1 - cur.fade * 0.8) * (innerWidth < 760 ? 0.55 : 1); // su telefono la scena sta dietro al testo: più tenue
+    renderer.render(scene, cam);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>
